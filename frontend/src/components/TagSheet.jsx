@@ -26,8 +26,9 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
   };
   const [teams, setTeams] = useState([]);
   const [teamsLoading, setTeamsLoading] = useState(false);
-  const [teamId, setTeamId] = useState(() => stageEvent("instalado")?.team_id || "");
-  const [operarios, setOperarios] = useState(() => stageEvent("instalado")?.operarios || []);
+  const initialStage = obj.status === "fabricado" ? "fabricado" : "instalado";
+  const [teamId, setTeamId] = useState(() => stageEvent(initialStage)?.team_id || "");
+  const [operarios, setOperarios] = useState(() => stageEvent(initialStage)?.operarios || []);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [teamStats, setTeamStats] = useState(null);
 
