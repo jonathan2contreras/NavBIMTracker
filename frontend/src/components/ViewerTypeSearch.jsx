@@ -98,17 +98,17 @@ export default function ViewerTypeSearch(props) {
       <span role="status" aria-live="polite" data-testid="type-highlight-results" className="sr-only">{status}</span>
       </form>
 
-      {!!value.trim() && typeof document !== "undefined" &&
+      {expanded && typeof document !== "undefined" &&
         createPortal(
           <div
             data-testid="type-highlight-list"
-            className="fixed right-4 top-[72px] z-[70] hidden w-56 overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:block"
+            className="fixed right-4 top-[74px] z-[70] hidden w-52 overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:block"
           >
             <div className="flex items-center justify-between px-3 pb-1 pt-2">
-              <span className="text-[10px] font-bold tracking-wide text-[#8E8E93]">TIPOS</span>
+              <span className="text-[10px] font-bold tracking-wide text-[#8E8E93]">TIPOS DEL MODELO</span>
               <span className="text-[10px] font-semibold text-[#8E8E93]">{suggestions.length}</span>
             </div>
-            <ul className="max-h-[60vh] overflow-y-auto pb-1">
+            <ul className="max-h-[58vh] overflow-y-auto pb-1">
               {suggestions.length === 0 && (
                 <li className="px-3 py-2 text-xs text-[#8E8E93]">Sin coincidencias</li>
               )}
@@ -128,7 +128,6 @@ export default function ViewerTypeSearch(props) {
           </div>,
           document.body
         )}
-      )}
     </>
   );
 }

@@ -64,8 +64,8 @@ export default function useViewerTypeSearch({ iframeRef, sendCmd, loading, error
 
   const suggestions = useMemo(() => {
     const query = value.trim().toUpperCase();
-    if (!query) return [];
-    return types.filter((t) => t.code.includes(query)).slice(0, 60);
+    if (!query) return types.slice(0, 300);
+    return types.filter((t) => t.code.includes(query)).slice(0, 300);
   }, [types, value]);
 
   return {

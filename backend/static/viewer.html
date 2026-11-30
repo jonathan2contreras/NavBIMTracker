@@ -303,7 +303,10 @@ function highlightType(code) {
 }
 
 function baseCode(name) {
-  return String(name || '').replace(/(?:[-._ ]\d+)+$/, '').toUpperCase();
+  return String(name || '')
+    .toUpperCase()
+    .replace(/(?:[\s\-_.]+\d+)+$/, '')
+    .trim();
 }
 
 function listTypes() {
@@ -311,7 +314,9 @@ function listTypes() {
   if (!typeIndex) {
     const map = new Map();
     for (const mesh of meshList) {
-      const code = baseCode(mesh.userData.orig || mesh.name);
+      const raw = String(mesh.userData.orig || mesh.name || '').trim();
+      if (!raw || /^objeto_/i.test(raw)) continue;
+      const code = baseCode(raw);
       if (code) map.set(code, (map.get(code) || 0) + 1);
     }
     typeIndex = Array.from(map, ([code, count]) => ({ code, count }))
