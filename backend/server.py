@@ -1061,6 +1061,14 @@ async def teams_stats():
             teams[tid]["paneles"].append(rec)
         else:
             sin_equipo.append(rec)
+    fabricados = {}
+    for name, t in tags.items():
+        ev_fab = next(
+            (e for e in reversed(t.history or []) if e.get("status") == "fabricado" and e.get("team_id")),
+            None,
+        )
+        if ev_fab and ev_fab["team_id"] in teams:
+            fabricados[ev_fab["team_id"]] = fabricados.get(ev_fab["team_id"], 0) + 1
     result = []
     for tm in teams.values():
         cnt = len(tm["paneles"])
@@ -1068,6 +1076,7 @@ async def teams_stats():
         result.append({
             **tm,
             "instalados": cnt,
+            "fabricados": fabricados.get(tm["id"], 0),
             "pct_total": (cnt / total_facade * 100) if total_facade else 0,
             "pct_instalados": (cnt / total_installed * 100) if total_installed else 0,
         })
