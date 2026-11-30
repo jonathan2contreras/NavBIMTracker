@@ -23,7 +23,7 @@ export default function ViewerTypeSearch(props) {
     : searching
       ? "Buscando paneles…"
       : result
-        ? `${result.count} ${result.count === 1 ? "panel encontrado" : "paneles encontrados"} para ${result.code}. ${result.visible} visibles con el filtro actual.`
+        ? `${result.count} ${result.count === 1 ? "panel" : "paneles"} en total · ${result.visible} visibles con el filtro actual.`
         : "Escribe un tipo de panel y pulsa Enter para resaltarlo.";
 
   return (
@@ -113,9 +113,14 @@ export default function ViewerTypeSearch(props) {
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => searchCode(item.code)}
-                    className="w-full px-3 py-1.5 text-left text-xs font-bold text-[#111111] hover:bg-[#F2F2F7]"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-bold text-[#111111] hover:bg-[#F2F2F7]"
                   >
-                    {item.code}
+                    <span>{item.code}</span>
+                    {!!item.count && (
+                      <span className="shrink-0 text-[10px] font-semibold text-[#8E8E93]" title={`${item.count} paneles de este tipo`}>
+                        {item.count}
+                      </span>
+                    )}
                   </button>
                 </li>
               ))}
