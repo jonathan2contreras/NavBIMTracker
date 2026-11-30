@@ -392,6 +392,7 @@ class TagUpsert(BaseModel):
     photo: Optional[str] = None
     team_id: Optional[str] = None
     team_name: Optional[str] = None
+    operarios: List[str] = []
 
 
 class TagBulkUpsert(BaseModel):
@@ -828,7 +829,7 @@ async def get_tags():
     }
 
 
-async def _apply_tag(object_name: str, status, obs: str, photo, team_id, team_name):
+async def _apply_tag(object_name: str, status, obs: str, photo, team_id, team_name, operarios=None):
     """Aplica estado/observacion a una pieza. Devuelve el tag guardado o None si se borro."""
     existing = await db.tags.find_one({"object_name": object_name})
     prev = Tag.from_mongo(existing) if existing else None
@@ -852,15 +853,18 @@ async def _apply_tag(object_name: str, status, obs: str, photo, team_id, team_na
     history = list(prev.history) if prev else []
     if status and (not prev or prev.status != status):
         history.append({"status": status, "date": now})
-    # attach installing team to the latest 'instalado' history event
-    if status == "instalado":
+    # attach the crew (and the operators who worked) to the latest event of that stage
+    if status in ("fabricado", "instalado"):
         team_id = (team_id or "").strip() or None
         team_name = (team_name or "").strip() or None
         if team_id:
+            ops = [str(o).strip() for o in (operarios or []) if str(o).strip()]
             for ev in reversed(history):
-                if ev.get("status") == "instalado":
+                if ev.get("status") == status:
                     ev["team_id"] = team_id
                     ev["team_name"] = team_name
+                    if ops:
+                        ev["operarios"] = ops
                     break
     observations = list(prev.observations) if prev else []
     if (obs or photo) and (photo or not observations or observations[-1].get("text") != obs):
@@ -906,6 +910,7 @@ async def upsert_tag(payload: TagUpsert):
         (payload.photo or "").strip() or None,
         payload.team_id,
         payload.team_name,
+        payload.operarios,
     )
     if tag is None:
         return {"object_name": payload.object_name, "status": None, "observation": "", "observations": []}
