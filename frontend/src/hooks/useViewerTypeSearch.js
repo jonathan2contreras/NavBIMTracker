@@ -1,30 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export default function useViewerTypeSearch({ iframeRef, sendCmd, loading, error, viewerKey }) {
   const [value, setValue] = useState("");
   const [result, setResult] = useState(null);
   const [searching, setSearching] = useState(false);
+  const [types, setTypes] = useState([]);
   const queryRef = useRef("");
+
   useEffect(() => {
     const receive = (event) => {
       if (event.source !== iframeRef.current?.contentWindow || typeof event.data !== "string") return;
       let message;
       try { message = JSON.parse(event.data); } catch { return; }
-      if (!message || message.type !== "typeHighlight" || message.code !== queryRef.current) return;
+      if (!message) return;
+      if (message.type === "types") {
+        setTypes(Array.isArray(message.items) ? message.items : []);
+        return;
+      }
+      if (message.type !== "typeHighlight" || message.code !== queryRef.current) return;
       setResult(message.code ? { code: message.code, count: message.count, visible: message.visible } : null);
       setSearching(false);
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
   }, [iframeRef]);
+
   useEffect(() => {
+    setTypes([]);
     setResult(null);
     setSearching(false);
-    if (!loading && !error && queryRef.current) {
+    if (loading || error) return;
+    sendCmd("listTypes");
+    if (queryRef.current) {
       setSearching(true);
       sendCmd("highlightType", [queryRef.current]);
     }
   }, [loading, error, viewerKey, sendCmd]);
+
   const onClear = useCallback(() => {
     queryRef.current = "";
     setValue("");
@@ -32,16 +44,39 @@ export default function useViewerTypeSearch({ iframeRef, sendCmd, loading, error
     setSearching(false);
     sendCmd("highlightType", [""]);
   }, [sendCmd]);
-  const onSubmit = (event) => {
-    event.preventDefault();
-    const code = value.trim().toUpperCase();
-    if (!code || loading || error) return;
-    queryRef.current = code;
-    setValue(code);
+
+  const searchCode = useCallback((code) => {
+    const next = String(code || "").trim().toUpperCase();
+    if (!next || loading || error) return;
+    queryRef.current = next;
+    setValue(next);
     setResult(null);
     setSearching(true);
-    sendCmd("highlightType", [code]);
+    sendCmd("highlightType", [next]);
+  }, [sendCmd, loading, error]);
+
+  const onSubmit = (event) => {
+    event.preventDefault();
+    searchCode(value.trim());
   };
+
   const onChange = (next) => { if (!next.trim()) onClear(); else setValue(next); };
-  return { value, result, searching, onChange, onSubmit, onClear, disabled: loading || !!error };
+
+  const suggestions = useMemo(() => {
+    const query = value.trim().toUpperCase();
+    if (!query) return [];
+    return types.filter((t) => t.code.includes(query)).slice(0, 60);
+  }, [types, value]);
+
+  return {
+    value,
+    result,
+    searching,
+    suggestions,
+    onChange,
+    onSubmit,
+    onClear,
+    searchCode,
+    disabled: loading || !!error,
+  };
 }

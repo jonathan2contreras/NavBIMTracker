@@ -195,6 +195,7 @@ let multiMode = false;
 const multiNames = new Set();
 const typeNames = new Set();
 let typeQuery = "";
+let typeIndex = null;
 let pendingTags = null;
 let pendingFocus = null;
 let isolation = 'all';
@@ -301,8 +302,27 @@ function highlightType(code) {
   applyAll();
 }
 
+function baseCode(name) {
+  return String(name || '').replace(/-\d+$/, '').toUpperCase();
+}
+
+function listTypes() {
+  if (!loaded) return;
+  if (!typeIndex) {
+    const map = new Map();
+    for (const mesh of meshList) {
+      const code = baseCode(mesh.userData.orig || mesh.name);
+      if (code) map.set(code, (map.get(code) || 0) + 1);
+    }
+    typeIndex = Array.from(map, ([code, count]) => ({ code, count }))
+      .sort((a, b) => a.code.localeCompare(b.code, 'es', { numeric: true }));
+  }
+  send({ type: 'types', items: typeIndex });
+}
+
 window.viewerAPI = {
   highlightType,
+  listTypes,
   applyTags(json) {
     const o = typeof json === 'string' ? JSON.parse(json) : (json || {});
     tags = o;
