@@ -231,12 +231,15 @@ function setOutline(mesh, hovered) {
 }
 
 function applyAll() {
+  let visibilityChanged = false;
   for (const mesh of meshList) {
     const key = mesh.userData.orig || mesh.name;
     mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key), typeNames.has(key));
-    mesh.visible = isVisibleFor(key);
+    const visible = isVisibleFor(key);
+    if (visible !== mesh.visible) { mesh.visible = visible; visibilityChanged = true; }
   }
-  renderer.shadowMap.needsUpdate = true;
+  // Rebuilding the 2048px shadow map is only needed when pieces appear/disappear, never for color changes.
+  if (visibilityChanged) renderer.shadowMap.needsUpdate = true;
   requestRender();
   sendTypeHighlight();
 }
@@ -293,13 +296,24 @@ function sendTypeHighlight() {
 
 function highlightType(code) {
   typeQuery = String(code || '').slice(0, 120).trim().toUpperCase();
+  const prev = new Set(typeNames);
   typeNames.clear();
   if (!loaded) return;
+  const changed = [];
   for (const mesh of meshList) {
-    const name = mesh.userData.orig || mesh.name;
-    if (typeQuery && name.toUpperCase().includes(typeQuery)) typeNames.add(name);
+    const key = mesh.userData.orig || mesh.name;
+    const match = !!typeQuery && key.toUpperCase().includes(typeQuery);
+    if (match) typeNames.add(key);
+    if (prev.has(key) !== match) changed.push(key);
   }
-  applyAll();
+  // Only the meshes whose highlight state changed are touched: no shadow rebuild, no 5k-mesh pass.
+  for (const key of changed) {
+    const mesh = meshesByName[key];
+    if (!mesh) continue;
+    mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key), typeNames.has(key));
+  }
+  requestRender();
+  sendTypeHighlight();
 }
 
 function baseCode(name) {
