@@ -40,7 +40,7 @@ export default function ViewerTypeSearch(props) {
         maxLength={120}
         disabled={disabled}
         autoComplete="off"
-        className="h-full w-24 min-w-0 bg-transparent text-xs font-semibold text-[#111111] placeholder:font-medium placeholder:text-[#8E8E93] focus:outline-none disabled:opacity-50 sm:w-36"
+        className="h-full w-24 min-w-0 bg-transparent text-[16px] font-semibold text-[#111111] placeholder:font-medium placeholder:text-[#8E8E93] focus:outline-none disabled:opacity-50 sm:w-36 sm:text-xs"
       />
       {searching && <Loader2 size={13} className="shrink-0 animate-spin text-[#8E8E93]" aria-hidden="true" />}
       {!searching && result && (
