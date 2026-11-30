@@ -288,6 +288,8 @@ export default function ViewerPage() {
             })}
           </div>
 
+          <ViewerTypeSearch iframeRef={iframeRef} sendCmd={sendCmd} loading={loading} error={error} viewerKey={viewerKey} />
+
           <button
             data-testid="multi-select-button"
             onClick={() => (multi ? exitMulti() : enterMulti())}
@@ -355,7 +357,6 @@ export default function ViewerPage() {
             )}
           </div>
         </div>
-        <ViewerTypeSearch iframeRef={iframeRef} sendCmd={sendCmd} loading={loading} error={error} viewerKey={viewerKey} />
       </div>
 
       {!loading && !error && focusedName && (

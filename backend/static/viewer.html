@@ -156,8 +156,8 @@ function matFor(status, highlighted, multi, typeMatched) {
   }
   if (typeMatched) {
     if (!matCache.typeSearch) {
-      const m = new THREE.MeshLambertMaterial({ color: 0xAF52DE, side: THREE.DoubleSide });
-      m.emissive = new THREE.Color(0xAF52DE).multiplyScalar(0.55);
+      const m = new THREE.MeshLambertMaterial({ color: 0xBFE9FF, side: THREE.DoubleSide });
+      m.emissive = new THREE.Color(0x38BDF8).multiplyScalar(0.55);
       matCache.typeSearch = m;
     }
     return matCache.typeSearch;
