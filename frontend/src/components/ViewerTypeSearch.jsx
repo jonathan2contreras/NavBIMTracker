@@ -4,7 +4,7 @@ import { Loader2, Search, X } from "lucide-react";
 import useViewerTypeSearch from "../hooks/useViewerTypeSearch";
 
 export default function ViewerTypeSearch(props) {
-  const { value, result, searching, suggestions, onChange, onSubmit, onClear, searchCode, disabled } = useViewerTypeSearch(props);
+  const { value, result, searching, suggestions, onChange, onClear, searchCode, disabled } = useViewerTypeSearch(props);
   const [open, setOpen] = useState(false);
   const inputRef = useRef(null);
   const expanded = open || !!value;
