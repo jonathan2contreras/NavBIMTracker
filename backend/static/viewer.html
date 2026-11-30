@@ -144,7 +144,7 @@ window.addEventListener('resize', () => {
 
 // Materials (shared per status/highlight combo)
 const matCache = {};
-function matFor(status, highlighted, multi) {
+function matFor(status, highlighted, multi, typeMatched) {
   // Piezas de la selección múltiple: color propio para distinguirlas de cualquier estado.
   if (multi) {
     if (!matCache.multi) {
@@ -153,6 +153,14 @@ function matFor(status, highlighted, multi) {
       matCache.multi = mm;
     }
     return matCache.multi;
+  }
+  if (typeMatched) {
+    if (!matCache.typeSearch) {
+      const m = new THREE.MeshLambertMaterial({ color: 0xAF52DE, side: THREE.DoubleSide });
+      m.emissive = new THREE.Color(0xAF52DE).multiplyScalar(0.55);
+      matCache.typeSearch = m;
+    }
+    return matCache.typeSearch;
   }
   const key = (status || 'none') + (highlighted ? '_hl' : '');
   if (!matCache[key]) {
@@ -185,6 +193,8 @@ let tags = {};
 let selectedName = null;
 let multiMode = false;
 const multiNames = new Set();
+const typeNames = new Set();
+let typeQuery = "";
 let pendingTags = null;
 let pendingFocus = null;
 let isolation = 'all';
@@ -201,9 +211,11 @@ function isVisibleFor(name) {
 function refreshMesh(name) {
   const m = meshesByName[name];
   if (!m) return;
-  m.material = matFor(tags[name] || null, name === selectedName || name === hoverName, multiNames.has(name));
+  const wasVisible = m.visible;
+  m.material = matFor(tags[name] || null, name === selectedName || name === hoverName, multiNames.has(name), typeNames.has(name));
   setOutline(m, name === hoverName);
   m.visible = isVisibleFor(name);
+  if (m.visible !== wasVisible && typeQuery) sendTypeHighlight();
   renderer.shadowMap.needsUpdate = true;
   requestRender();
 }
@@ -220,11 +232,12 @@ function setOutline(mesh, hovered) {
 function applyAll() {
   for (const mesh of meshList) {
     const key = mesh.userData.orig || mesh.name;
-    mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key));
+    mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key), typeNames.has(key));
     mesh.visible = isVisibleFor(key);
   }
   renderer.shadowMap.needsUpdate = true;
   requestRender();
+  sendTypeHighlight();
 }
 
 function animateCamera(toPos, toTarget) {
@@ -266,7 +279,30 @@ function sendMulti() {
   send({ type: 'multiSelect', names: Array.from(multiNames) });
 }
 
+function sendTypeHighlight() {
+  if (!loaded) return;
+  let count = 0, visible = 0;
+  for (const mesh of meshList) {
+    if (!typeNames.has(mesh.userData.orig || mesh.name)) continue;
+    count++;
+    if (mesh.visible) visible++;
+  }
+  send({ type: 'typeHighlight', code: typeQuery, count, visible });
+}
+
+function highlightType(code) {
+  typeQuery = String(code || '').slice(0, 120).trim().toUpperCase();
+  typeNames.clear();
+  if (!loaded) return;
+  for (const mesh of meshList) {
+    const name = mesh.userData.orig || mesh.name;
+    if (typeQuery && name.toUpperCase().includes(typeQuery)) typeNames.add(name);
+  }
+  applyAll();
+}
+
 window.viewerAPI = {
+  highlightType,
   applyTags(json) {
     const o = typeof json === 'string' ? JSON.parse(json) : (json || {});
     tags = o;
@@ -458,7 +494,7 @@ const onModelLoaded = (gltf) => {
     renderer.shadowMap.needsUpdate = true;
     loaded = true;
     if (pendingTags) { tags = pendingTags; pendingTags = null; }
-    applyAll();
+    highlightType(typeQuery);
     if (pendingFocus) { const f = pendingFocus; pendingFocus = null; focusByName(f); }
     // Compute per-piece façade orientation (N=-Z, S=+Z, E=+X, O=-X) and persist once
     try {
