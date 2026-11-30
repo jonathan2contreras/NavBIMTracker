@@ -56,7 +56,7 @@ export default function ViewerTypeSearch(props) {
         createPortal(
           <div
             data-testid="type-highlight-list"
-            className="fixed left-2 right-2 top-[74px] z-[70] overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:left-auto sm:right-4 sm:w-64"
+            className="fixed left-2 right-2 top-[196px] z-[70] overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:left-auto sm:right-4 sm:top-[212px] sm:w-64"
           >
             <div className="flex items-center justify-between px-3 pt-2">
               <span className="text-[10px] font-bold tracking-wide text-[#8E8E93]">BUSCAR TIPO DE PANEL</span>
@@ -69,7 +69,7 @@ export default function ViewerTypeSearch(props) {
                 <X size={13} aria-hidden="true" />
               </button>
             </div>
-            <form onSubmit={onSubmit} className="flex items-center gap-1.5 px-3 pb-2 pt-1.5" aria-busy={searching}>
+            <div className="flex items-center gap-1.5 px-3 pb-2 pt-1.5">
               <input
                 ref={inputRef}
                 id="type-highlight-input"
@@ -77,7 +77,13 @@ export default function ViewerTypeSearch(props) {
                 type="search"
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Escape") collapse(); }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") collapse();
+                  else if (event.key === "Enter") {
+                    event.preventDefault();
+                    searchCode(value.trim());
+                  }
+                }}
                 placeholder="Ej. C17, C27"
                 maxLength={120}
                 disabled={disabled}
@@ -86,7 +92,8 @@ export default function ViewerTypeSearch(props) {
                 className="min-w-0 flex-1 rounded-xl border border-[#E5E5EA] bg-white px-2.5 py-1.5 text-[16px] font-semibold text-[#111111] placeholder:font-medium placeholder:text-[#8E8E93] focus:border-[#38BDF8] focus:outline-none disabled:opacity-50 sm:text-sm"
               />
               <button
-                type="submit"
+                type="button"
+                onClick={() => searchCode(value.trim())}
                 data-testid="type-highlight-button"
                 disabled={disabled || !value.trim()}
                 className="flex shrink-0 items-center gap-1 rounded-xl bg-[#1C1C1E] px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-40"
@@ -94,7 +101,7 @@ export default function ViewerTypeSearch(props) {
                 {searching ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Search size={12} aria-hidden="true" />}
                 Resaltar
               </button>
-            </form>
+            </div>
             <ul className="max-h-[48vh] overflow-y-auto border-t border-[#F2F2F7] pb-1">
               {suggestions.length === 0 && (
                 <li className="px-3 py-2 text-xs text-[#8E8E93]">Sin coincidencias</li>
