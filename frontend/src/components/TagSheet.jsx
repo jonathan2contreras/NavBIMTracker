@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Compass, Eye, Loader2, MessageSquare, Users, X, XCircle } from "lucide-react";
+import { Camera, Compass, Eye, Info, Loader2, MessageSquare, UserCheck, Users, X, XCircle } from "lucide-react";
 
 import { api, fileUrl } from "../lib/api";
 // three.js is ~40% of the app: load it only when a panel preview is actually shown.
@@ -20,13 +20,16 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const initialTeamId = useMemo(() => {
-    const inst = (obj.history || []).filter((h) => h.status === "instalado");
-    return inst.length ? inst[inst.length - 1].team_id || "" : "";
-  }, [obj]);
+  const stageEvent = (key) => {
+    const evs = (obj.history || []).filter((h) => h.status === key && h.team_id);
+    return evs.length ? evs[evs.length - 1] : null;
+  };
   const [teams, setTeams] = useState([]);
   const [teamsLoading, setTeamsLoading] = useState(false);
-  const [teamId, setTeamId] = useState(initialTeamId);
+  const [teamId, setTeamId] = useState(() => stageEvent("instalado")?.team_id || "");
+  const [operarios, setOperarios] = useState(() => stageEvent("instalado")?.operarios || []);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [teamStats, setTeamStats] = useState(null);
 
   useEffect(() => {
     if (readOnly) return;
@@ -40,7 +43,7 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
 
   const timeline = useMemo(() => {
     const hist = [...(obj.history || [])].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-    const groups = hist.map((h) => ({ status: h.status, date: h.date, team: h.team_name, obs: [] }));
+    const groups = hist.map((h) => ({ status: h.status, date: h.date, team: h.team_name, operarios: h.operarios || [], obs: [] }));
     const pre = { status: null, date: "", obs: [] };
     for (const ob of obj.observations || []) {
       let target = pre;
@@ -83,6 +86,24 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, [photoPreview]);
 
+  const toggleDetails = useCallback(async () => {
+    const next = !detailsOpen;
+    setDetailsOpen(next);
+    if (!next || !teamId) return;
+    setTeamStats(null);
+    try {
+      const stats = await api.getTeamsStats();
+      const row = (stats?.teams || []).find((t) => t.id === teamId);
+      setTeamStats(row ? { instalados: row.instalados || 0 } : null);
+    } catch {
+      setTeamStats(null);
+    }
+  }, [detailsOpen, teamId]);
+
+  const toggleOperario = useCallback((name) => {
+    setOperarios((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]));
+  }, []);
+
   const handleSave = useCallback(async () => {
     if (status === "instalado" && !teamId) {
       setError("Selecciona el equipo que instaló el panel.");
@@ -97,7 +118,8 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
         const up = await api.uploadPhoto(photoFile);
         photoPath = up.path;
       }
-      const team = status === "instalado" ? teams.find((t) => t.id === teamId) : null;
+      const withTeam = status === "fabricado" || status === "instalado";
+      const team = withTeam ? teams.find((t) => t.id === teamId) : null;
       await api.saveTag({
         object_name: obj.name,
         status,
@@ -105,6 +127,7 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
         photo: photoPath,
         team_id: team ? team.id : null,
         team_name: team ? team.nombre : null,
+        operarios: team ? operarios : [],
       });
       const prevList = obj.observations || [];
       const latest = newObs || (prevList.length ? prevList[prevList.length - 1].text : "") || "";
@@ -114,10 +137,11 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
       setError(err?.detail || "No se pudo guardar. Inténtalo de nuevo.");
       setSaving(false);
     }
-  }, [obj, status, observation, photoFile, teamId, teams, onSaved, onClose]);
+  }, [obj, status, observation, photoFile, teamId, teams, operarios, onSaved, onClose]);
 
   const dims = formatDims(obj.dimensions);
   const area = obj.area_m2 != null ? formatM2(obj.area_m2) : formatArea(obj.dimensions);
+  const selectedTeam = teams.find((t) => t.id === teamId) || null;
 
   return (
     <div className="fixed inset-0 z-50" data-testid="tag-sheet">
@@ -169,7 +193,14 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
                   title={!allowed && !readOnly ? `Primero marca: ${miss.map(labelOf).join(", ")}` : undefined}
                   onClick={() => {
                     if (disabled) return;
-                    setStatus(selected ? null : s.key);
+                    const next = selected ? null : s.key;
+                    setStatus(next);
+                    if (next === "fabricado" || next === "instalado") {
+                      const ev = stageEvent(next);
+                      setTeamId(ev?.team_id || "");
+                      setOperarios(ev?.operarios || []);
+                    }
+                    setDetailsOpen(false);
                     if (error) setError("");
                   }}
                   className={`flex h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] text-sm font-semibold transition-colors ${disabled && !selected ? "cursor-not-allowed opacity-45" : ""}`}
@@ -200,10 +231,11 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
             </button>
           )}
 
-          {status === "instalado" && !readOnly && (
+          {(status === "fabricado" || status === "instalado") && !readOnly && (
             <div className="mt-4" data-testid="team-selector">
               <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#636366]">
-                <Users size={14} /> Equipo que instaló <span className="text-[#FF3B30]">*</span>
+                <Users size={14} /> {status === "fabricado" ? "Equipo que fabricó" : "Equipo que instaló"}
+                {status === "instalado" && <span className="text-[#FF3B30]">*</span>}
               </p>
               {teamsLoading ? (
                 <div className="flex h-11 items-center gap-2 rounded-xl bg-[#F2F2F7] px-3 text-[13px] text-[#8E8E93]">
@@ -212,7 +244,7 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
               ) : teams.length === 0 ? (
                 <div className="rounded-xl bg-[#FFF4E5] px-3 py-3 text-[13px] text-[#8A5A00]" data-testid="team-empty-note">
                   No hay equipos creados. Crea uno en la sección <span className="font-bold">Equipos</span> (Progreso →
-                  Equipos) para poder registrar la instalación.
+                  Equipos) para poder registrar el equipo.
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
@@ -224,6 +256,9 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
                         data-testid={`team-option-${t.id}`}
                         onClick={() => {
                           setTeamId(t.id);
+                          setOperarios([]);
+                          setDetailsOpen(false);
+                          setTeamStats(null);
                           if (error) setError("");
                         }}
                         className={`flex flex-col items-start rounded-xl border-[1.5px] px-3 py-2.5 text-left transition-colors ${
@@ -239,6 +274,62 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
                       </button>
                     );
                   })}
+                </div>
+              )}
+              {!!selectedTeam && (
+                <div className="mt-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      data-testid="team-details-button"
+                      onClick={toggleDetails}
+                      className="flex h-8 items-center gap-1.5 rounded-full border border-[#E5E5EA] bg-white px-3 text-[12px] font-semibold text-[#3A3A3C] hover:bg-[#F2F2F7]"
+                    >
+                      <Info size={14} /> Ver detalles del equipo
+                    </button>
+                    {operarios.length > 0 && (
+                      <span className="text-[11px] font-semibold text-[#34C759]" data-testid="team-operarios-count">
+                        {operarios.length} seleccionado{operarios.length === 1 ? "" : "s"}
+                      </span>
+                    )}
+                  </div>
+                  {detailsOpen && (
+                    <div className="mt-2 rounded-xl border border-[#E5E5EA] bg-[#F9F9FB] px-3 py-2.5" data-testid="team-details-panel">
+                      <p className="text-[13px] font-bold text-[#111111]">{selectedTeam.nombre}</p>
+                      <p className="mt-0.5 text-[11px] text-[#8E8E93]">
+                        {selectedTeam.integrantes?.length || 0} operarios
+                        {teamStats ? ` · ${teamStats.instalados} paneles instalados` : ""}
+                      </p>
+                      {selectedTeam.integrantes?.length > 0 && (
+                        <p className="mt-1 text-[12px] text-[#3A3A3C]">{selectedTeam.integrantes.join(", ")}</p>
+                      )}
+                    </div>
+                  )}
+                  <p className="mb-1.5 mt-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#636366]">
+                    <UserCheck size={14} /> Operarios
+                  </p>
+                  {selectedTeam.integrantes?.length ? (
+                    <div className="flex flex-wrap gap-1.5" data-testid="team-operarios-list">
+                      {selectedTeam.integrantes.map((op) => {
+                        const on = operarios.includes(op);
+                        return (
+                          <button
+                            key={op}
+                            type="button"
+                            data-testid={`team-operario-${op}`}
+                            onClick={() => toggleOperario(op)}
+                            className={`h-8 rounded-full border-[1.5px] px-3 text-[12px] font-semibold transition-colors ${
+                              on ? "border-[#34C759] bg-[#E8F8EE] text-[#111111]" : "border-[#E5E5EA] bg-white text-[#3A3A3C]"
+                            }`}
+                          >
+                            {on ? "✓ " : ""}{op}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-[#8E8E93]">Este equipo no tiene operarios. Añádelos en Equipos.</p>
+                  )}
                 </div>
               )}
             </div>
@@ -313,6 +404,11 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
                         </span>
                         <span className="text-xs text-[#8E8E93]">{formatDate(g.date)}</span>
                       </div>
+                      {!!(g.operarios && g.operarios.length) && (
+                        <p className="pb-1 pl-4 text-[11px] text-[#8E8E93]" data-testid={`timeline-operarios-${gi}`}>
+                          <UserCheck size={11} className="mr-1 inline" /> {g.operarios.join(", ")}
+                        </p>
+                      )}
                       {g.obs.map((ob, i) => (
                         <div key={`ob-${ob.date}-${i}`} className="flex items-start gap-2 py-1 pl-4" data-testid={`timeline-obs-${gi}-${i}`}>
                           <MessageSquare size={13} className="mt-0.5 shrink-0 text-[#8E8E93]" />
