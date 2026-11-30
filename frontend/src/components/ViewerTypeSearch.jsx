@@ -56,7 +56,7 @@ export default function ViewerTypeSearch(props) {
         createPortal(
           <div
             data-testid="type-highlight-list"
-            className="fixed left-2 right-2 top-[196px] z-[70] overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:left-auto sm:right-4 sm:top-[212px] sm:w-64"
+            className="fixed right-2 top-[196px] z-[70] w-[172px] overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:right-4 sm:top-[212px] sm:w-64"
           >
             <div className="flex items-center justify-between px-3 pt-2">
               <span className="text-[10px] font-bold tracking-wide text-[#8E8E93]">BUSCAR TIPO DE PANEL</span>
@@ -95,11 +95,12 @@ export default function ViewerTypeSearch(props) {
                 type="button"
                 onClick={() => searchCode(value.trim())}
                 data-testid="type-highlight-button"
+                aria-label="Resaltar tipo"
                 disabled={disabled || !value.trim()}
                 className="flex shrink-0 items-center gap-1 rounded-xl bg-[#1C1C1E] px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-40"
               >
                 {searching ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Search size={12} aria-hidden="true" />}
-                Resaltar
+                <span className="hidden sm:inline">Resaltar</span>
               </button>
             </div>
             <ul className="max-h-[48vh] overflow-y-auto border-t border-[#F2F2F7] pb-1">
