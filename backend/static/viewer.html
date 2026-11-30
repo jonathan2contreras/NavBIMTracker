@@ -303,7 +303,7 @@ function highlightType(code) {
 }
 
 function baseCode(name) {
-  return String(name || '').replace(/-\d+$/, '').toUpperCase();
+  return String(name || '').replace(/(?:[-._ ]\d+)+$/, '').toUpperCase();
 }
 
 function listTypes() {

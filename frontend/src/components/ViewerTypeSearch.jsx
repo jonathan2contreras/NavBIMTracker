@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, Search, X } from "lucide-react";
 import useViewerTypeSearch from "../hooks/useViewerTypeSearch";
 
@@ -97,36 +98,36 @@ export default function ViewerTypeSearch(props) {
       <span role="status" aria-live="polite" data-testid="type-highlight-results" className="sr-only">{status}</span>
       </form>
 
-      {!!value.trim() && (
-        <div
-          data-testid="type-highlight-list"
-          className="pointer-events-auto absolute right-0 top-11 z-30 hidden w-64 overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:block"
-        >
-          <div className="flex items-center justify-between px-3 pb-1 pt-2">
-            <span className="text-[10px] font-bold tracking-wide text-[#8E8E93]">TIPOS DEL MODELO</span>
-            <span className="text-[10px] font-semibold text-[#8E8E93]">{suggestions.length}</span>
-          </div>
-          <ul className="max-h-72 overflow-y-auto pb-1">
-            {suggestions.length === 0 && (
-              <li className="px-3 py-2 text-xs text-[#8E8E93]">Sin coincidencias</li>
-            )}
-            {suggestions.map((item) => (
-              <li key={item.code}>
-                <button
-                  type="button"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => searchCode(item.code)}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[#F2F2F7]"
-                >
-                  <span className="text-xs font-bold text-[#111111]">{item.code}</span>
-                  <span className="text-[11px] font-semibold text-[#8E8E93]">
-                    {item.count} {item.count === 1 ? "pza" : "pzas"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {!!value.trim() && typeof document !== "undefined" &&
+        createPortal(
+          <div
+            data-testid="type-highlight-list"
+            className="fixed right-4 top-[72px] z-[70] hidden w-56 overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:block"
+          >
+            <div className="flex items-center justify-between px-3 pb-1 pt-2">
+              <span className="text-[10px] font-bold tracking-wide text-[#8E8E93]">TIPOS</span>
+              <span className="text-[10px] font-semibold text-[#8E8E93]">{suggestions.length}</span>
+            </div>
+            <ul className="max-h-[60vh] overflow-y-auto pb-1">
+              {suggestions.length === 0 && (
+                <li className="px-3 py-2 text-xs text-[#8E8E93]">Sin coincidencias</li>
+              )}
+              {suggestions.map((item) => (
+                <li key={item.code}>
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => searchCode(item.code)}
+                    className="w-full px-3 py-1.5 text-left text-xs font-bold text-[#111111] hover:bg-[#F2F2F7]"
+                  >
+                    {item.code}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>,
+          document.body
+        )}
       )}
     </>
   );
