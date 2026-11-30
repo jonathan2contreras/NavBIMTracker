@@ -94,7 +94,7 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
     try {
       const stats = await api.getTeamsStats();
       const row = (stats?.teams || []).find((t) => t.id === teamId);
-      setTeamStats(row ? { instalados: row.instalados || 0 } : null);
+      setTeamStats(row ? { instalados: row.instalados || 0, fabricados: row.fabricados || 0 } : null);
     } catch {
       setTeamStats(null);
     }
@@ -298,7 +298,11 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
                       <p className="text-[13px] font-bold text-[#111111]">{selectedTeam.nombre}</p>
                       <p className="mt-0.5 text-[11px] text-[#8E8E93]">
                         {selectedTeam.integrantes?.length || 0} operarios
-                        {teamStats ? ` · ${teamStats.instalados} paneles instalados` : ""}
+                        {teamStats
+                          ? status === "fabricado"
+                            ? ` · ${teamStats.fabricados} paneles fabricados`
+                            : ` · ${teamStats.instalados} paneles instalados`
+                          : ""}
                       </p>
                       {selectedTeam.integrantes?.length > 0 && (
                         <p className="mt-1 text-[12px] text-[#3A3A3C]">{selectedTeam.integrantes.join(", ")}</p>
