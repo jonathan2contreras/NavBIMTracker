@@ -56,20 +56,20 @@ export default function ViewerTypeSearch(props) {
         createPortal(
           <div
             data-testid="type-highlight-list"
-            className="fixed right-2 top-[196px] z-[70] w-[172px] overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:right-4 sm:top-[212px] sm:w-64"
+            className="fixed right-2 top-[196px] z-[70] w-min min-w-[132px] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-[#E5E5EA] bg-white shadow-xl sm:right-4 sm:top-[212px]"
           >
-            <div className="flex items-center justify-between px-3 pt-2">
-              <span className="text-[10px] font-bold tracking-wide text-[#8E8E93]">BUSCAR TIPO DE PANEL</span>
+            <div className="flex items-center justify-between gap-1 px-2 pt-2">
+              <span className="min-w-0 text-[10px] font-bold leading-tight text-[#8E8E93]">BUSCAR TIPO DE PANEL</span>
               <button
                 type="button"
                 onClick={collapse}
                 aria-label="Cerrar búsqueda"
-                className="flex h-5 w-5 items-center justify-center rounded-full text-[#8E8E93] hover:bg-[#F2F2F7]"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[#8E8E93] hover:bg-[#F2F2F7]"
               >
                 <X size={13} aria-hidden="true" />
               </button>
             </div>
-            <div className="flex items-center gap-1.5 px-3 pb-2 pt-1.5">
+            <div className="flex items-center gap-1 px-2 pb-2 pt-1.5">
               <input
                 ref={inputRef}
                 id="type-highlight-input"
@@ -84,12 +84,12 @@ export default function ViewerTypeSearch(props) {
                     searchCode(value.trim());
                   }
                 }}
-                placeholder="Ej. C17, C27"
+                placeholder="Ej. C17"
                 maxLength={120}
                 disabled={disabled}
                 autoComplete="off"
                 aria-label="Tipo de panel"
-                className="min-w-0 flex-1 rounded-xl border border-[#E5E5EA] bg-white px-2.5 py-1.5 text-[16px] font-semibold text-[#111111] placeholder:font-medium placeholder:text-[#8E8E93] focus:border-[#38BDF8] focus:outline-none disabled:opacity-50 sm:text-sm"
+                className="w-0 min-w-0 flex-1 rounded-xl border border-[#E5E5EA] bg-white px-2.5 py-1.5 text-[16px] font-semibold text-[#111111] placeholder:font-medium placeholder:text-[#8E8E93] focus:border-[#38BDF8] focus:outline-none disabled:opacity-50 sm:text-sm"
               />
               <button
                 type="button"
@@ -100,7 +100,6 @@ export default function ViewerTypeSearch(props) {
                 className="flex shrink-0 items-center gap-1 rounded-xl bg-[#1C1C1E] px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-40"
               >
                 {searching ? <Loader2 size={12} className="animate-spin" aria-hidden="true" /> : <Search size={12} aria-hidden="true" />}
-                <span className="hidden sm:inline">Resaltar</span>
               </button>
             </div>
             <ul className="max-h-[48vh] overflow-y-auto border-t border-[#F2F2F7] pb-1">
@@ -113,9 +112,9 @@ export default function ViewerTypeSearch(props) {
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => searchCode(item.code)}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs font-bold text-[#111111] hover:bg-[#F2F2F7]"
+                    className="flex w-full items-center justify-between gap-1 whitespace-nowrap px-2 py-1.5 text-left text-xs font-bold text-[#111111] hover:bg-[#F2F2F7]"
                   >
-                    <span>{item.code}</span>
+                    <span>{item.code.replace(/^(\S+)(?:\s+\1)+(?=\s|$)/i, "$1")}</span>
                     {!!item.count && (
                       <span className="shrink-0 text-[10px] font-semibold text-[#8E8E93]" title={`${item.count} paneles de este tipo`}>
                         {item.count}
