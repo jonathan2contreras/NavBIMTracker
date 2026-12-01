@@ -1072,6 +1072,7 @@ def _team_panel_rec(name: str, ev: dict) -> dict:
         "facade": FACADES.get(name),
         "date": (ev.get("date") or "")[:10],
         "operarios": ev.get("operarios") or [],
+        "area_m2": area_for(name.split(" ")[0]),
     }
 
 
