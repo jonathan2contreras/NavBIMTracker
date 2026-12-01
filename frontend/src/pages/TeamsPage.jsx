@@ -6,9 +6,10 @@ import { api, BACKEND_URL } from "../lib/api";
 import { useRole } from "../context/RoleContext";
 import { TeamFilter } from "../components/TeamFilter";
 import TeamPanelsSheet from "../components/TeamPanelsSheet";
+import TeamsSummary from "../components/TeamsSummary";
 import { FACADE_LABELS, displayName, formatDate } from "../lib/theme";
 
-const emptyForm = { id: null, nombre: "", integrantes: [""] };
+const emptyForm = { id: null, nombre: "", tipo: "instalacion", integrantes: [""] };
 
 export default function TeamsPage() {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ export default function TeamsPage() {
   const [formError, setFormError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [panelsTeam, setPanelsTeam] = useState(null);
+  const [view, setView] = useState("equipos");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,7 +71,12 @@ export default function TeamsPage() {
   };
   const openEdit = (t) => {
     setFormError("");
-    setForm({ id: t.id, nombre: t.nombre, integrantes: t.integrantes.length ? [...t.integrantes] : [""] });
+    setForm({
+      id: t.id,
+      nombre: t.nombre,
+      tipo: t.tipo || "instalacion",
+      integrantes: t.integrantes.length ? [...t.integrantes] : [""],
+    });
   };
 
   const setMember = (i, v) =>
@@ -86,7 +93,11 @@ export default function TeamsPage() {
     }
     setSaving(true);
     setFormError("");
-    const body = { nombre, integrantes: form.integrantes.map((m) => m.trim()).filter(Boolean) };
+    const body = {
+      nombre,
+      tipo: form.tipo || "instalacion",
+      integrantes: form.integrantes.map((m) => m.trim()).filter(Boolean),
+    };
     try {
       if (form.id) await api.updateTeam(form.id, body);
       else await api.createTeam(body);
@@ -140,7 +151,28 @@ export default function TeamsPage() {
           </button>
         </div>
 
-        {loading ? (
+        <div className="mb-3 flex gap-2" data-testid="teams-view-switch">
+          {[
+            { key: "equipos", label: "Equipos" },
+            { key: "resumen", label: "Resumen" },
+          ].map((opt) => (
+            <button
+              key={opt.key}
+              data-testid={"teams-view-" + opt.key}
+              onClick={() => setView(opt.key)}
+              className={
+                "h-9 rounded-full px-3.5 text-[13px] font-bold " +
+                (view === opt.key ? "bg-[#1C1C1E] text-white" : "bg-[#F2F2F7] text-[#3A3A3C]")
+              }
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        {view === "resumen" ? (
+          <TeamsSummary />
+        ) : loading ? (
           <div className="flex h-64 items-center justify-center" data-testid="teams-loading">
             <Loader2 size={32} className="animate-spin text-[#1C1C1E]" />
           </div>
@@ -164,7 +196,12 @@ export default function TeamsPage() {
                       <Users size={18} className="text-white" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-bold text-[#111111]">{t.nombre}</p>
+                      <p className="truncate text-[15px] font-bold text-[#111111]">
+                        {t.nombre}
+                        <span className="ml-1.5 rounded-full bg-[#F2F2F7] px-2 py-0.5 text-[10px] font-bold uppercase text-[#636366]">
+                          {(t.tipo || "instalacion") === "fabricacion" ? "Fabricación" : "Instalación"}
+                        </span>
+                      </p>
                       <p className="truncate text-xs text-[#8E8E93]">
                         {t.integrantes?.length ? t.integrantes.join(", ") : "Sin integrantes"}
                       </p>
@@ -286,6 +323,30 @@ export default function TeamsPage() {
                 placeholder="Ej: Equipo 1"
                 className="h-11 w-full rounded-xl bg-[#F2F2F7] px-3 text-sm text-[#111111] outline-none placeholder:text-[#8E8E93]"
               />
+
+              <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-[#636366]">Tipo de equipo</p>
+              <div className="flex gap-2">
+                {[
+                  { key: "instalacion", label: "Instalación" },
+                  { key: "fabricacion", label: "Fabricación" },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    data-testid={"team-form-tipo-" + opt.key}
+                    onClick={() => setForm((f) => ({ ...f, tipo: opt.key }))}
+                    className={
+                      "h-10 flex-1 rounded-xl text-[13px] font-bold " +
+                      ((form.tipo || "instalacion") === opt.key ? "bg-[#1C1C1E] text-white" : "bg-[#F2F2F7] text-[#3A3A3C]")
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-[11px] text-[#8E8E93]">
+                Solo podrá etiquetar {form.tipo === "fabricacion" ? "Fabricado" : "Instalado"}.
+              </p>
 
               <div className="mb-2 mt-4 flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#636366]">Integrantes</p>
