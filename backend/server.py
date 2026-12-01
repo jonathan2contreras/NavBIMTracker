@@ -1090,6 +1090,53 @@ async def teams_stats():
     }
 
 
+def _team_panel_rec(name: str, ev: dict) -> dict:
+    return {
+        "object_name": name,
+        "mark": name.split(" ")[0],
+        "facade": FACADES.get(name),
+        "date": (ev.get("date") or "")[:10],
+        "operarios": ev.get("operarios") or [],
+    }
+
+
+@api_router.get("/teams/{team_id}/panels")
+async def team_panels(team_id: str):
+    try:
+        oid = ObjectId(team_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Equipo invalido")
+    doc = await db.teams.find_one({"_id": oid})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado")
+    tm = Team(**doc)
+    tags = await fetch_tags_map()
+    instalados, fabricados = [], []
+    for name, t in tags.items():
+        if name not in FACADE_NAMES:
+            continue
+        hist = t.history or []
+        ev_i = next(
+            (e for e in reversed(hist) if e.get("status") == "instalado" and e.get("team_id") == tm.id),
+            None,
+        )
+        if ev_i:
+            instalados.append(_team_panel_rec(name, ev_i))
+        ev_f = next(
+            (e for e in reversed(hist) if e.get("status") == "fabricado" and e.get("team_id") == tm.id),
+            None,
+        )
+        if ev_f:
+            fabricados.append(_team_panel_rec(name, ev_f))
+    instalados.sort(key=lambda x: x["date"] or "", reverse=True)
+    fabricados.sort(key=lambda x: x["date"] or "", reverse=True)
+    return {
+        "team": {"id": tm.id, "nombre": tm.nombre, "integrantes": tm.integrantes},
+        "instalados": instalados,
+        "fabricados": fabricados,
+    }
+
+
 @api_router.get("/stats")
 async def get_stats():
     tags = await fetch_tags_map()
