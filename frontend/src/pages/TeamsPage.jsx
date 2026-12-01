@@ -258,7 +258,13 @@ export default function TeamsPage() {
                   </button>
                 </div>
               </div>
-              <TeamFilter teams={teams} value={recordFilter} onChange={setRecordFilter} testPrefix="records-team" className="mb-2" />
+              <TeamFilter
+                teams={teams.filter((t) => (t.tipo || "instalacion") !== "fabricacion")}
+                value={recordFilter}
+                onChange={setRecordFilter}
+                testPrefix="records-team"
+                className="mb-2"
+              />
               {filteredRecords.length === 0 ? (
                 <p className="rounded-xl bg-[#F2F2F7] px-4 py-6 text-center text-xs text-[#8E8E93]" data-testid="install-records-empty">
                   {records.length === 0 ? "No hay paneles instalados todavía." : "No hay instalaciones para este equipo."}
