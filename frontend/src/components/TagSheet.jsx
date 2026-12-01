@@ -32,6 +32,12 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [teamStats, setTeamStats] = useState(null);
 
+  // Cada marca tiene su tipo de equipo: los de instalación no valen para fabricado y viceversa.
+  const stageTeams = useMemo(
+    () => teams.filter((t) => (t.tipo || "instalacion") === (status === "fabricado" ? "fabricacion" : "instalacion")),
+    [teams, status]
+  );
+
   useEffect(() => {
     if (readOnly) return;
     setTeamsLoading(true);
@@ -242,14 +248,14 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
                 <div className="flex h-11 items-center gap-2 rounded-xl bg-[#F2F2F7] px-3 text-[13px] text-[#8E8E93]">
                   <Loader2 size={14} className="animate-spin" /> Cargando equipos...
                 </div>
-              ) : teams.length === 0 ? (
+              ) : stageTeams.length === 0 ? (
                 <div className="rounded-xl bg-[#FFF4E5] px-3 py-3 text-[13px] text-[#8A5A00]" data-testid="team-empty-note">
-                  No hay equipos creados. Crea uno en la sección <span className="font-bold">Equipos</span> (Progreso →
-                  Equipos) para poder registrar el equipo.
+                  No hay equipos de {status === "fabricado" ? "fabricación" : "instalación"} creados. Crea uno en la sección{" "}
+                  <span className="font-bold">Equipos</span> (Progreso → Equipos) para poder registrar el equipo.
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
-                  {teams.map((t) => {
+                  {stageTeams.map((t) => {
                     const selected = teamId === t.id;
                     return (
                       <button
