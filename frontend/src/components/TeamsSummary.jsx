@@ -9,6 +9,18 @@ const TABS = [
   { key: "fabricados", label: "Fabricados", icon: Hammer, field: "paneles_fabricados" },
 ];
 
+// Operarios del panel. En fabricados se añaden sus paneles instalados y no se muestra la zona.
+function operatorLabel(panel, installed) {
+  const names = panel.operarios && panel.operarios.length ? panel.operarios : ["Sin operario"];
+  if (!installed) {
+    const zone = panel.facade && FACADE_LABELS[panel.facade] ? " · " + FACADE_LABELS[panel.facade] : "";
+    return names.join(", ") + zone;
+  }
+  return names
+    .map((n) => (installed[n] ? `${n} (${installed[n]} ${installed[n] === 1 ? "instalado" : "instalados"})` : n))
+    .join(", ");
+}
+
 export default function TeamsSummary() {
   const [stats, setStats] = useState(null);
   const [tipo, setTipo] = useState("instalados");
@@ -39,6 +51,20 @@ export default function TeamsSummary() {
     }
     return Array.from(names).sort((a, b) => a.localeCompare(b));
   }, [stats, field]);
+
+  // Paneles instalados por cada operario (en todos los equipos).
+  const installedByOperator = useMemo(() => {
+    const map = {};
+    if (!stats) return map;
+    const rows = [...(stats.teams || [])];
+    if (stats.sin_equipo) rows.push(stats.sin_equipo);
+    for (const t of rows) {
+      for (const panel of t.paneles || []) {
+        for (const op of panel.operarios || []) map[op] = (map[op] || 0) + 1;
+      }
+    }
+    return map;
+  }, [stats]);
 
   const groups = useMemo(() => {
     if (!stats) return [];
@@ -153,8 +179,7 @@ export default function TeamsSummary() {
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] text-[#111111]">{displayName(panel.object_name)}</span>
                       <span className="text-[11px] text-[#8E8E93]">
-                        {panel.operarios && panel.operarios.length ? panel.operarios.join(", ") : "Sin operario"}
-                        {panel.facade && FACADE_LABELS[panel.facade] ? " · " + FACADE_LABELS[panel.facade] : ""}
+                        {operatorLabel(panel, tipo === "fabricados" ? installedByOperator : null)}
                       </span>
                     </span>
                     <span className="shrink-0 text-[11px] text-[#8E8E93]">{formatDate(panel.date)}</span>
