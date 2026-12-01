@@ -25,6 +25,7 @@ import { Chip } from "../components/Chip";
 import { Calendar as CalendarPicker } from "../components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { TeamFilter } from "../components/TeamFilter";
+import { ReportPartList } from "../components/ReportPartList";
 import { FACADE_FILTERS, FACADE_LABELS, NO_STATUS_COLOR, STATUSES, displayName, formatDate, statusMeta } from "../lib/theme";
 
 dayjs.locale("es");
@@ -515,41 +516,16 @@ export default function ReportsPage() {
                 </div>
 
                 <div data-testid="report-list">
-                  {(data.items || []).length === 0 ? (
-                    <div className="flex flex-col items-center gap-2 py-12" data-testid="report-empty">
-                      <FileText size={36} className="text-[#C7C7CC]" />
-                      <p className="text-[15px] font-bold text-[#111111]">Sin movimientos en este período</p>
-                      <p className="px-6 text-center text-xs text-[#8E8E93]">
-                        Las etiquetas guardan la fecha de cada cambio de estado
-                      </p>
-                    </div>
-                  ) : (
-                    data.items.map((item, i) => {
-                      const meta = statusMeta(item.status);
-                      return (
-                        <div
-                          key={`${item.name}-${item.date}-${i}`}
-                          data-testid={`report-row-${item.name}-${item.date}`}
-                          className="flex min-h-[56px] items-center gap-3 border-b border-[#E5E5EA] px-4 py-3"
-                        >
-                          <span
-                            className="h-3 w-3 shrink-0 rounded-full border border-[#C7C7CC]"
-                            style={{ backgroundColor: meta ? meta.color : NO_STATUS_COLOR }}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-[#111111]">{displayName(item.name)}</p>
-                            <p className="mt-0.5 truncate text-xs font-semibold" style={{ color: meta ? meta.accent : "#8E8E93" }}>
-                              {meta ? meta.label : item.status}
-                              {item.facade && FACADE_LABELS[item.facade] ? `  ·  ${FACADE_LABELS[item.facade]}` : ""}
-                              {item.team_name ? `  ·  ${item.team_name}` : ""}
-                              {item.observation ? `  ·  ${item.observation}` : ""}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-xs font-medium text-[#8E8E93]">{formatDate(item.date)}</span>
-                        </div>
-                      );
-                    })
-                  )}
+                  <ReportPartList
+                    title="Parte de instalación"
+                    part={data.parts && data.parts.instalacion}
+                    testId="report-part-instalacion"
+                  />
+                  <ReportPartList
+                    title="Parte de fabricación"
+                    part={data.parts && data.parts.fabricacion}
+                    testId="report-part-fabricacion"
+                  />
                 </div>
               </>
             )
