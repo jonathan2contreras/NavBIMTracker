@@ -38,6 +38,15 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
     [teams, status]
   );
 
+  // Si el equipo elegido no es del tipo de la marca, se limpia para no guardar un equipo equivocado.
+  useEffect(() => {
+    if (teamId && !stageTeams.some((t) => t.id === teamId)) {
+      setTeamId("");
+      setOperarios([]);
+      setDetailsOpen(false);
+    }
+  }, [stageTeams, teamId]);
+
   useEffect(() => {
     if (readOnly) return;
     setTeamsLoading(true);
