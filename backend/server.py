@@ -405,12 +405,14 @@ class TagBulkUpsert(BaseModel):
 
 class Team(BaseDocument):
     nombre: str
+    tipo: str = "instalacion"  # "instalacion" | "fabricacion"
     integrantes: List[str] = []
     created_at: str = ""
 
 
 class TeamUpsert(BaseModel):
     nombre: str
+    tipo: str = "instalacion"
     integrantes: List[str] = []
 
 
@@ -858,6 +860,20 @@ async def _apply_tag(object_name: str, status, obs: str, photo, team_id, team_na
         team_id = (team_id or "").strip() or None
         team_name = (team_name or "").strip() or None
         if team_id:
+            try:
+                tdoc = await db.teams.find_one({"_id": ObjectId(team_id)})
+            except Exception:
+                tdoc = None
+            if not tdoc:
+                raise HTTPException(status_code=422, detail="El equipo seleccionado ya no existe.")
+            actual = tdoc.get("tipo") or "instalacion"
+            esperado = TEAM_TIPO_POR_ESTADO.get(status, "instalacion")
+            if actual != esperado:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(f"Ese equipo es de {TEAM_TIPOS.get(actual, 'instalación')}. "
+                            f"Para esta marca necesitas un equipo de {TEAM_TIPOS[esperado]}."),
+                )
             ops = [str(o).strip() for o in (operarios or []) if str(o).strip()]
             for ev in reversed(history):
                 if ev.get("status") == status:
@@ -942,10 +958,22 @@ async def bulk_upsert_tags(payload: TagBulkUpsert):
     return {"updated": len(updated), "names": updated, "blocked": blocked}
 
 
-# ---------- Teams (installation crews) ----------
+# ---------- Teams (installation and fabrication crews) ----------
+
+TEAM_TIPOS = {"instalacion": "instalación", "fabricacion": "fabricación"}
+# Cada equipo solo puede etiquetar la marca de su propio tipo.
+TEAM_TIPO_POR_ESTADO = {"fabricado": "fabricacion", "instalado": "instalacion"}
+
+
+def _team_tipo(value: Optional[str]) -> str:
+    tipo = (value or "instalacion").strip().lower()
+    if tipo not in TEAM_TIPOS:
+        raise HTTPException(status_code=422, detail="El tipo de equipo debe ser instalación o fabricación")
+    return tipo
+
 
 def _team_out(t: Team) -> dict:
-    return {"id": t.id, "nombre": t.nombre, "integrantes": t.integrantes}
+    return {"id": t.id, "nombre": t.nombre, "tipo": t.tipo or "instalacion", "integrantes": t.integrantes}
 
 
 @api_router.get("/teams")
@@ -961,11 +989,12 @@ async def create_team(payload: TeamUpsert):
     nombre = payload.nombre.strip()
     if not nombre:
         raise HTTPException(status_code=422, detail="El nombre o número del equipo es obligatorio")
+    tipo = _team_tipo(payload.tipo)
     integrantes = [i.strip() for i in payload.integrantes if i.strip()]
     now = datetime.now(timezone.utc).isoformat()
-    team = Team(nombre=nombre, integrantes=integrantes, created_at=now)
+    team = Team(nombre=nombre, tipo=tipo, integrantes=integrantes, created_at=now)
     res = await db.teams.insert_one(team.to_mongo())
-    return {"id": str(res.inserted_id), "nombre": nombre, "integrantes": integrantes}
+    return {"id": str(res.inserted_id), "nombre": nombre, "tipo": tipo, "integrantes": integrantes}
 
 
 @api_router.put("/teams/{team_id}")
@@ -973,15 +1002,18 @@ async def update_team(team_id: str, payload: TeamUpsert):
     nombre = payload.nombre.strip()
     if not nombre:
         raise HTTPException(status_code=422, detail="El nombre o número del equipo es obligatorio")
+    tipo = _team_tipo(payload.tipo)
     integrantes = [i.strip() for i in payload.integrantes if i.strip()]
     try:
         oid = ObjectId(team_id)
     except Exception:
         raise HTTPException(status_code=404, detail="Equipo no encontrado")
-    res = await db.teams.update_one({"_id": oid}, {"$set": {"nombre": nombre, "integrantes": integrantes}})
+    res = await db.teams.update_one(
+        {"_id": oid}, {"$set": {"nombre": nombre, "tipo": tipo, "integrantes": integrantes}}
+    )
     if res.matched_count == 0:
         raise HTTPException(status_code=404, detail="Equipo no encontrado")
-    return {"id": team_id, "nombre": nombre, "integrantes": integrantes}
+    return {"id": team_id, "nombre": nombre, "tipo": tipo, "integrantes": integrantes}
 
 
 @api_router.delete("/teams/{team_id}")
@@ -1032,63 +1064,6 @@ async def update_settings(payload: SettingsPayload):
     }
 
 
-@api_router.get("/teams/stats")
-async def teams_stats():
-    tags = await fetch_tags_map()
-    total_facade = await get_total_facade_effective()
-    teams = {}
-    async for doc in db.teams.find().sort("nombre", 1):
-        tm = Team.from_mongo(doc)
-        teams[tm.id] = {"id": tm.id, "nombre": tm.nombre, "integrantes": tm.integrantes, "paneles": []}
-    sin_equipo = []
-    total_installed = 0
-    for name, t in tags.items():
-        if name not in FACADE_NAMES or t.status != "instalado":
-            continue
-        inst = [ev for ev in (t.history or []) if ev.get("status") == "instalado"]
-        if not inst:
-            continue
-        total_installed += 1
-        ev = inst[-1]
-        rec = {
-            "object_name": name,
-            "mark": name.split(" ")[0],
-            "facade": FACADES.get(name),
-            "date": (ev.get("date") or "")[:10],
-        }
-        tid = ev.get("team_id")
-        if tid and tid in teams:
-            teams[tid]["paneles"].append(rec)
-        else:
-            sin_equipo.append(rec)
-    fabricados = {}
-    for name, t in tags.items():
-        ev_fab = next(
-            (e for e in reversed(t.history or []) if e.get("status") == "fabricado" and e.get("team_id")),
-            None,
-        )
-        if ev_fab and ev_fab["team_id"] in teams:
-            fabricados[ev_fab["team_id"]] = fabricados.get(ev_fab["team_id"], 0) + 1
-    result = []
-    for tm in teams.values():
-        cnt = len(tm["paneles"])
-        tm["paneles"].sort(key=lambda x: x["date"] or "", reverse=True)
-        result.append({
-            **tm,
-            "instalados": cnt,
-            "fabricados": fabricados.get(tm["id"], 0),
-            "pct_total": (cnt / total_facade * 100) if total_facade else 0,
-            "pct_instalados": (cnt / total_installed * 100) if total_installed else 0,
-        })
-    result.sort(key=lambda x: x["instalados"], reverse=True)
-    sin_equipo.sort(key=lambda x: x["date"] or "", reverse=True)
-    return {
-        "total_facade": total_facade,
-        "total_installed": total_installed,
-        "teams": result,
-        "sin_equipo": {"instalados": len(sin_equipo), "paneles": sin_equipo},
-    }
-
 
 def _team_panel_rec(name: str, ev: dict) -> dict:
     return {
@@ -1097,6 +1072,74 @@ def _team_panel_rec(name: str, ev: dict) -> dict:
         "facade": FACADES.get(name),
         "date": (ev.get("date") or "")[:10],
         "operarios": ev.get("operarios") or [],
+    }
+
+
+@api_router.get("/teams/stats")
+async def teams_stats():
+    tags = await fetch_tags_map()
+    total_facade = await get_total_facade_effective()
+    teams = {}
+    async for doc in db.teams.find().sort("nombre", 1):
+        tm = Team.from_mongo(doc)
+        teams[tm.id] = {
+            "id": tm.id,
+            "nombre": tm.nombre,
+            "tipo": tm.tipo or "instalacion",
+            "integrantes": tm.integrantes,
+            "paneles": [],
+            "paneles_fabricados": [],
+        }
+    sin_equipo = []
+    sin_equipo_fab = []
+    total_installed = 0
+    for name, t in tags.items():
+        if name not in FACADE_NAMES:
+            continue
+        hist = t.history or []
+        if t.status == "instalado":
+            ev_i = next((e for e in reversed(hist) if e.get("status") == "instalado"), None)
+            if ev_i:
+                total_installed += 1
+                rec_i = _team_panel_rec(name, ev_i)
+                tid_i = ev_i.get("team_id")
+                if tid_i and tid_i in teams:
+                    teams[tid_i]["paneles"].append(rec_i)
+                else:
+                    sin_equipo.append(rec_i)
+        ev_f = next((e for e in reversed(hist) if e.get("status") == "fabricado"), None)
+        if ev_f:
+            rec_f = _team_panel_rec(name, ev_f)
+            tid_f = ev_f.get("team_id")
+            if tid_f and tid_f in teams:
+                teams[tid_f]["paneles_fabricados"].append(rec_f)
+            else:
+                sin_equipo_fab.append(rec_f)
+    result = []
+    for tm in teams.values():
+        cnt = len(tm["paneles"])
+        tm["paneles"].sort(key=lambda x: x["date"] or "", reverse=True)
+        tm["paneles_fabricados"].sort(key=lambda x: x["date"] or "", reverse=True)
+        result.append({
+            **tm,
+            "instalados": cnt,
+            "fabricados": len(tm["paneles_fabricados"]),
+            "pct_total": (cnt / total_facade * 100) if total_facade else 0,
+            "pct_instalados": (cnt / total_installed * 100) if total_installed else 0,
+        })
+    result.sort(key=lambda x: x["instalados"], reverse=True)
+    sin_equipo.sort(key=lambda x: x["date"] or "", reverse=True)
+    sin_equipo_fab.sort(key=lambda x: x["date"] or "", reverse=True)
+    return {
+        "total_facade": total_facade,
+        "total_installed": total_installed,
+        "teams": result,
+        "sin_equipo": {
+            "instalados": len(sin_equipo),
+            "paneles": sin_equipo,
+            "fabricados": len(sin_equipo_fab),
+            "paneles_fabricados": sin_equipo_fab,
+        },
     }
 
 
@@ -1292,7 +1335,25 @@ async def build_report(from_: str, to: str, status: str, facade: str = "all", te
                 if ev_status in counts:
                     counts[ev_status] += 1
     items.sort(key=lambda x: x["date"] or "", reverse=True)
-    return {"total": len(items), "counts": counts, "items": items, "team_label": team_filter_label(team, team_names)}
+    # El informe se divide en una parte de fabricación y otra de instalación.
+    parts = {}
+    for part_key, part_statuses in (
+        ("fabricacion", ("fabricado", "enviado")),
+        ("instalacion", ("instalado", "entregable")),
+    ):
+        sub = [it for it in items if it["status"] in part_statuses]
+        parts[part_key] = {
+            "total": len(sub),
+            "items": sub,
+            "counts": {s: sum(1 for it in sub if it["status"] == s) for s in part_statuses},
+        }
+    return {
+        "total": len(items),
+        "counts": counts,
+        "items": items,
+        "parts": parts,
+        "team_label": team_filter_label(team, team_names),
+    }
 
 
 @api_router.get("/report")
