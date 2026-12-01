@@ -174,15 +174,28 @@ export default function TeamsSummary() {
                 {g.paneles.map((panel, i) => (
                   <div
                     key={panel.object_name + i}
-                    className="flex items-center justify-between gap-2 border-t border-[#F2F2F7] px-2.5 py-2 first:border-t-0"
+                    className="border-t border-[#F2F2F7] px-2.5 py-2 first:border-t-0"
                   >
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13px] text-[#111111]">{displayName(panel.object_name)}</span>
-                      <span className="text-[11px] text-[#8E8E93]">
-                        {operatorLabel(panel, tipo === "fabricados" ? installedByOperator : null)}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-[11px] text-[#8E8E93]">{formatDate(panel.date)}</span>
+                    {tipo === "fabricados" ? (
+                      <>
+                        <div className="flex min-w-0 items-baseline gap-1">
+                          <span className="truncate text-[13px] text-[#111111]">{displayName(panel.object_name)}</span>
+                          {panel.facade && FACADE_LABELS[panel.facade] ? (
+                            <span className="shrink-0 text-[11px] text-[#8E8E93]">· {FACADE_LABELS[panel.facade]}</span>
+                          ) : null}
+                          <span className="shrink-0 text-[11px] text-[#8E8E93]">· {formatDate(panel.date)}</span>
+                        </div>
+                        <span className="text-[11px] text-[#8E8E93]">{operatorLabel(panel, installedByOperator)}</span>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0">
+                          <span className="block truncate text-[13px] text-[#111111]">{displayName(panel.object_name)}</span>
+                          <span className="text-[11px] text-[#8E8E93]">{operatorLabel(panel)}</span>
+                        </span>
+                        <span className="shrink-0 text-[11px] text-[#8E8E93]">{formatDate(panel.date)}</span>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
