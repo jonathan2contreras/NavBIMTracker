@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Hammer, Loader2, UserRound, Wrench, X } from "lucide-react";
 
 import { api } from "../lib/api";
-import { FACADE_LABELS, displayName, formatDate } from "../lib/theme";
+import { FACADE_LABELS, displayName, formatDate, formatM2 } from "../lib/theme";
 
 const TABS = [
   { key: "instalados", label: "Instalados", icon: Wrench, tipo: "instalacion" },
   { key: "fabricados", label: "Fabricados", icon: Hammer, tipo: "fabricacion" },
 ];
+
+// m2 totales de los paneles de un operario.
+const groupM2 = (panels) => panels.reduce((s, p) => s + (p.area_m2 || 0), 0);
 
 export default function TeamPanelsSheet({ team, onClose }) {
   const [data, setData] = useState(null);
@@ -110,6 +113,11 @@ export default function TeamPanelsSheet({ team, onClose }) {
                     <span className="rounded-full bg-[#F2F2F7] px-2 py-0.5 text-[11px] font-bold text-[#636366]">
                       {g.panels.length}
                     </span>
+                    {groupM2(g.panels) > 0 && (
+                      <span className="text-[11px] font-bold text-[#34C759]" data-testid={"team-panels-m2-" + g.name}>
+                        {formatM2(groupM2(g.panels))}
+                      </span>
+                    )}
                   </div>
                   <div className="overflow-hidden rounded-xl border border-[#E5E5EA]">
                     {g.panels.map((p, i) => (
