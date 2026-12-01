@@ -67,6 +67,7 @@ export const api = {
   updateSettings: (body) => req("/settings", { method: "PUT", body: JSON.stringify(body) }),
   getTeams: () => req("/teams"),
   getTeamsStats: () => req("/teams/stats"),
+  getTeamPanels: (id) => req(`/teams/${id}/panels`),
   createTeam: (body) => req("/teams", { method: "POST", body: JSON.stringify(body) }),
   updateTeam: (id, body) => req(`/teams/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteTeam: (id) => req(`/teams/${id}`, { method: "DELETE" }),
