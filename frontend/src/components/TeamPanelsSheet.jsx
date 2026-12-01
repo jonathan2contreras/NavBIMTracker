@@ -5,13 +5,14 @@ import { api } from "../lib/api";
 import { FACADE_LABELS, displayName, formatDate } from "../lib/theme";
 
 const TABS = [
-  { key: "instalados", label: "Instalados", icon: Wrench },
-  { key: "fabricados", label: "Fabricados", icon: Hammer },
+  { key: "instalados", label: "Instalados", icon: Wrench, tipo: "instalacion" },
+  { key: "fabricados", label: "Fabricados", icon: Hammer, tipo: "fabricacion" },
 ];
 
 export default function TeamPanelsSheet({ team, onClose }) {
   const [data, setData] = useState(null);
-  const [tab, setTab] = useState("instalados");
+  const tabs = TABS.filter((t) => t.tipo === (team.tipo || "instalacion"));
+  const [tab, setTab] = useState(tabs[0].key);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -67,7 +68,7 @@ export default function TeamPanelsSheet({ team, onClose }) {
         </div>
 
         <div className="flex gap-2 px-5 py-3">
-          {TABS.map(({ key, label, icon: Icon }) => {
+          {tabs.map(({ key, label, icon: Icon }) => {
             const active = tab === key;
             return (
               <button
