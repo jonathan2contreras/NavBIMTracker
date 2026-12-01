@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, Grid3X3, Loader2, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { Eye, FileText, Grid3X3, Loader2, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 
 import { api, BACKEND_URL } from "../lib/api";
 import { useRole } from "../context/RoleContext";
 import { TeamFilter } from "../components/TeamFilter";
+import TeamPanelsSheet from "../components/TeamPanelsSheet";
 import { FACADE_LABELS, displayName, formatDate } from "../lib/theme";
 
 const emptyForm = { id: null, nombre: "", integrantes: [""] };
@@ -21,6 +22,7 @@ export default function TeamsPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [panelsTeam, setPanelsTeam] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -167,6 +169,13 @@ export default function TeamsPage() {
                         {t.integrantes?.length ? t.integrantes.join(", ") : "Sin integrantes"}
                       </p>
                     </div>
+                    <button
+                      data-testid={`team-panels-${t.id}`}
+                      onClick={() => setPanelsTeam(t)}
+                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F2F7] hover:opacity-70"
+                    >
+                      <Eye size={16} className="text-[#636366]" />
+                    </button>
                     <button
                       data-testid={`team-edit-${t.id}`}
                       onClick={() => openEdit(t)}
@@ -360,6 +369,8 @@ export default function TeamsPage() {
           </div>
         </div>
       )}
+
+      {panelsTeam && <TeamPanelsSheet team={panelsTeam} onClose={() => setPanelsTeam(null)} />}
     </div>
   );
 }
