@@ -125,13 +125,33 @@ export default function TeamPanelsSheet({ team, onClose }) {
                         key={(p.object_name || "") + i}
                         className="flex items-center justify-between gap-2 border-t border-[#F2F2F7] px-3 py-2 first:border-t-0"
                       >
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] text-[#111111]">{displayName(p.object_name)}</span>
-                          {!!p.facade && FACADE_LABELS[p.facade] && (
-                            <span className="text-[11px] font-semibold text-[#007AFF]">{FACADE_LABELS[p.facade]}</span>
-                          )}
-                        </span>
-                        <span className="shrink-0 text-[11px] text-[#8E8E93]">{formatDate(p.date)}</span>
+                        {tab === "fabricados" ? (
+                          <div className="flex min-w-0 items-baseline gap-1.5">
+                            <span className="truncate text-[13px] text-[#111111]">
+                              {displayName(p.object_name)}
+                            </span>
+                            {!!p.facade && FACADE_LABELS[p.facade] && (
+                              <span className="shrink-0 text-[11px] font-semibold text-[#007AFF]">
+                                {FACADE_LABELS[p.facade]}
+                              </span>
+                            )}
+                            <span className="shrink-0 text-[11px] text-[#8E8E93]">{formatDate(p.date)}</span>
+                          </div>
+                        ) : (
+                          <>
+                            <span className="min-w-0">
+                              <span className="block truncate text-[13px] text-[#111111]">
+                                {displayName(p.object_name)}
+                              </span>
+                              {!!p.facade && FACADE_LABELS[p.facade] && (
+                                <span className="text-[11px] font-semibold text-[#007AFF]">
+                                  {FACADE_LABELS[p.facade]}
+                                </span>
+                              )}
+                            </span>
+                            <span className="shrink-0 text-[11px] text-[#8E8E93]">{formatDate(p.date)}</span>
+                          </>
+                        )}
                       </div>
                     ))}
                   </div>
