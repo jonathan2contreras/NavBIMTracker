@@ -61,6 +61,7 @@ export const api = {
   },
   getTags: () => req("/tags"),
   getLastUpdate: () => req("/last-update"),
+  getInstallationPlan: () => req("/installation-plan"),
   saveTag: (body) => req("/tags", { method: "PUT", body: JSON.stringify(body) }),
   bulkTag: (body) => req("/tags/bulk", { method: "POST", body: JSON.stringify(body) }),
   getStats: () => req("/stats"),

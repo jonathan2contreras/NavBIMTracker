@@ -839,6 +839,60 @@ async def get_last_update():
     return {"updated_at": updated_at}
 
 
+# ---------- Capa "Plan de instalacion" (moldes.grcontreras.es) ----------
+MOLDES_PLAN_URL = os.environ.get("MOLDES_PLAN_URL", "https://moldes.grcontreras.es/api/phases")
+MOLDES_PLAN_TTL = 300  # segundos de cache: la capa se refresca sola cada 5 min
+_plan_cache = {"at": 0.0, "data": None}
+
+
+@api_router.get("/installation-plan")
+async def get_installation_plan():
+    """Frentes y semana de instalacion de cada pieza, leidos del plan de moldes.grcontreras.es."""
+    now = datetime.now(timezone.utc).timestamp()
+    if _plan_cache["data"] and now - _plan_cache["at"] < MOLDES_PLAN_TTL:
+        return _plan_cache["data"]
+
+    def fetch_plan():
+        resp = requests.get(MOLDES_PLAN_URL, timeout=15)
+        resp.raise_for_status()
+        return resp.json()
+
+    try:
+        raw_plan = await asyncio.to_thread(fetch_plan)
+    except Exception as exc:
+        if _plan_cache["data"]:
+            return _plan_cache["data"]
+        raise HTTPException(status_code=502, detail=f"No se pudo leer el plan de instalacion: {exc}")
+
+    fronts = [
+        {"id": f.get("id"), "name": f.get("name") or "Frente", "color": f.get("color") or "#8E8E93"}
+        for f in (raw_plan.get("fronts") or [])
+        if f.get("id")
+    ]
+    by_id = {f["id"]: f for f in fronts}
+    items = {}
+    for it in raw_plan.get("items") or []:
+        name = it.get("object_name")
+        front = by_id.get(it.get("front_id"))
+        if not name or not front:
+            continue
+        items[name] = {
+            "front_id": front["id"],
+            "front": front["name"],
+            "color": front["color"],
+            "week": it.get("week"),
+        }
+    payload = {
+        "fronts": fronts,
+        "items": items,
+        "count": len(items),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    _plan_cache["data"] = payload
+    _plan_cache["at"] = now
+    return payload
+
+
 async def _apply_tag(object_name: str, status, obs: str, photo, team_id, team_name, operarios=None):
     """Aplica estado/observacion a una pieza. Devuelve el tag guardado o None si se borro."""
     existing = await db.tags.find_one({"object_name": object_name})

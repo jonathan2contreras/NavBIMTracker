@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertCircle, Hand, ListChecks, Loader2, Tag, X } from "lucide-react";
+import { AlertCircle, Hand, Layers, ListChecks, Loader2, Tag, X } from "lucide-react";
 
 import { api, VIEWER_URL } from "../lib/api";
 import { TagSheet } from "../components/TagSheet";
@@ -13,6 +13,7 @@ import { LOGOS, NO_STATUS_COLOR, STATUSES, displayName } from "../lib/theme";
 import { useViewerStartup } from "@/hooks/useViewerStartup";
 import ViewerTypeSearch from "../components/ViewerTypeSearch";
 import { ViewerUpdatedAt } from "../components/ViewerUpdatedAt";
+import { InstallationPlanLegend } from "../components/InstallationPlanLegend";
 
 const ISO_FILTERS = [
   { key: "all", label: "Todas" },
@@ -38,8 +39,14 @@ export default function ViewerPage() {
   const [multiNames, setMultiNames] = useState([]);
   const [areaMap, setAreaMap] = useState({});
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [planOn, setPlanOn] = useState(false);
+  const [planData, setPlanData] = useState(null);
+  const [planLoading, setPlanLoading] = useState(false);
+  const [planError, setPlanError] = useState("");
   const loadedRef = useRef(false);
   const pendingFocusRef = useRef(null);
+  const planDataRef = useRef(null);
+  const planOnRef = useRef(false);
   const [searchParams] = useSearchParams();
   const focus = searchParams.get("focus");
   const t = searchParams.get("t");
@@ -110,6 +117,11 @@ export default function ViewerPage() {
         setLoading(false);
         loadedRef.current = true;
         loadTags();
+        // El visor puede recargarse: si la capa estaba activa, se vuelve a aplicar.
+        if (planOnRef.current && planDataRef.current) {
+          sendCmd("setInstallationPlan", [planDataRef.current.items || {}]);
+          sendCmd("setPlanVisible", [true]);
+        }
         if (pendingFocusRef.current) {
           const f = pendingFocusRef.current;
           pendingFocusRef.current = null;
@@ -221,6 +233,48 @@ export default function ViewerPage() {
     sendCmd("clearSelection");
   };
 
+  const planCounts = useMemo(() => {
+    const out = {};
+    for (const it of Object.values((planData && planData.items) || {})) {
+      out[it.front_id] = (out[it.front_id] || 0) + 1;
+    }
+    return out;
+  }, [planData]);
+
+  // Capa "Plan de instalación": trae los frentes/semanas de moldes.grcontreras.es y los pinta sobre el modelo.
+  const togglePlan = useCallback(async () => {
+    if (planOn) {
+      planOnRef.current = false;
+      setPlanOn(false);
+      sendCmd("setPlanVisible", [false]);
+      return;
+    }
+    setPlanError("");
+    setPlanLoading(true);
+    try {
+      let data = planDataRef.current;
+      if (!data) {
+        data = await api.getInstallationPlan();
+        planDataRef.current = data;
+        setPlanData(data);
+      }
+      sendCmd("setInstallationPlan", [data.items || {}]);
+      sendCmd("setPlanVisible", [true]);
+      planOnRef.current = true;
+      setPlanOn(true);
+    } catch (e) {
+      setPlanError(e && e.message ? e.message : "No se pudo cargar el plan de instalación");
+    } finally {
+      setPlanLoading(false);
+    }
+  }, [planOn, sendCmd]);
+
+  const hidePlan = useCallback(() => {
+    planOnRef.current = false;
+    setPlanOn(false);
+    sendCmd("setPlanVisible", [false]);
+  }, [sendCmd]);
+
   const retry = () => {
     setError("");
     setLoading(true);
@@ -303,6 +357,19 @@ export default function ViewerPage() {
             <span className="hidden sm:inline">Selección</span>
           </button>
 
+          <button
+            data-testid="installation-plan-button"
+            onClick={togglePlan}
+            title="Plan de instalación · capa de moldes.grcontreras.es"
+            className={
+              "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors " +
+              (planOn ? "border-[#1C1C1E] bg-[#1C1C1E] text-white" : "border-[#C7C7CC] bg-white/70 text-[#3A3A3C]")
+            }
+          >
+            {planLoading ? <Loader2 size={16} className="animate-spin" /> : <Layers size={16} />}
+            <span className="hidden whitespace-nowrap uppercase tracking-wide sm:inline">Plan de instalación</span>
+          </button>
+
           <div className="relative shrink-0">
             <button
               data-testid="compass-button"
@@ -361,6 +428,21 @@ export default function ViewerPage() {
       </div>
 
       {!loading && !error && <ViewerUpdatedAt />}
+
+      {!loading && !error && planOn && planData && (
+        <InstallationPlanLegend
+          fronts={planData.fronts}
+          counts={planCounts}
+          total={planData.count || 0}
+          onClose={hidePlan}
+        />
+      )}
+
+      {!!planError && (
+        <div className="absolute left-2 top-[104px] z-20 rounded-xl bg-[#FF3B30] px-3 py-2 text-[11px] font-semibold text-white shadow-lg sm:left-4" data-testid="installation-plan-error">
+          {planError}
+        </div>
+      )}
 
       {!loading && !error && focusedName && (
         <div className="absolute bottom-6 left-4 right-4 flex justify-center">

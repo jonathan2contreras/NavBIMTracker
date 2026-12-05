@@ -144,7 +144,7 @@ window.addEventListener('resize', () => {
 
 // Materials (shared per status/highlight combo)
 const matCache = {};
-function matFor(status, highlighted, multi, typeMatched) {
+function matFor(status, highlighted, multi, typeMatched, planColor) {
   // Piezas de la selección múltiple: color propio para distinguirlas de cualquier estado.
   if (multi) {
     if (!matCache.multi) {
@@ -161,6 +161,16 @@ function matFor(status, highlighted, multi, typeMatched) {
       matCache.typeSearch = m;
     }
     return matCache.typeSearch;
+  }
+  // Capa de plan de instalacion: el color del frente manda sobre el color de estado.
+  if (planColor) {
+    const pkey = 'plan' + planColor + (highlighted ? '_hl' : '');
+    if (!matCache[pkey]) {
+      const m = new THREE.MeshLambertMaterial({ color: new THREE.Color(planColor), side: THREE.DoubleSide });
+      if (highlighted) m.emissive = new THREE.Color(planColor).multiplyScalar(0.45);
+      matCache[pkey] = m;
+    }
+    return matCache[pkey];
   }
   const key = (status || 'none') + (highlighted ? '_hl' : '');
   if (!matCache[key]) {
@@ -203,17 +213,27 @@ let sceneMaxDim = 1;
 let sceneCenter = new THREE.Vector3();
 let sceneSize = new THREE.Vector3();
 let loaded = false;
+// Capa "Plan de instalacion": color por frente y semana, leida de moldes.grcontreras.es
+let planItems = {};
+let planVisible = false;
+const PLAN_BASE = '#C9CFDA';
 
 function isVisibleFor(name) {
   const st = tags[name] || null;
   return isolation === 'all' || (isolation === 'none' ? !st : st === isolation);
 }
 
+function planColorFor(name) {
+  if (!planVisible) return null;
+  const it = planItems[name];
+  return it && it.color ? it.color : PLAN_BASE;
+}
+
 function refreshMesh(name) {
   const m = meshesByName[name];
   if (!m) return;
   const wasVisible = m.visible;
-  m.material = matFor(tags[name] || null, name === selectedName || name === hoverName, multiNames.has(name), typeNames.has(name));
+  m.material = matFor(tags[name] || null, name === selectedName || name === hoverName, multiNames.has(name), typeNames.has(name), planColorFor(name));
   setOutline(m, name === hoverName);
   m.visible = isVisibleFor(name);
   if (m.visible !== wasVisible && typeQuery) sendTypeHighlight();
@@ -234,7 +254,7 @@ function applyAll() {
   let visibilityChanged = false;
   for (const mesh of meshList) {
     const key = mesh.userData.orig || mesh.name;
-    mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key), typeNames.has(key));
+    mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key), typeNames.has(key), planColorFor(key));
     const visible = isVisibleFor(key);
     if (visible !== mesh.visible) { mesh.visible = visible; visibilityChanged = true; }
   }
@@ -310,7 +330,7 @@ function highlightType(code) {
   for (const key of changed) {
     const mesh = meshesByName[key];
     if (!mesh) continue;
-    mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key), typeNames.has(key));
+    mesh.material = matFor(tags[key] || null, key === selectedName || key === hoverName, multiNames.has(key), typeNames.has(key), planColorFor(key));
   }
   requestRender();
   sendTypeHighlight();
@@ -377,6 +397,16 @@ window.viewerAPI = {
     multiNames.delete(name);
     refreshMesh(name);
     sendMulti();
+  },
+  setInstallationPlan(json) {
+    const o = typeof json === 'string' ? JSON.parse(json) : (json || {});
+    planItems = o.items || {};
+    if (loaded) applyAll();
+    send({ type: 'planLoaded', count: Object.keys(planItems).length });
+  },
+  setPlanVisible(on) {
+    planVisible = !!on;
+    if (loaded) applyAll();
   },
   isolate(mode) {
     isolation = mode || 'all';
