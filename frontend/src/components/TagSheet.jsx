@@ -234,7 +234,7 @@ export const TagSheet = ({ obj, onClose, onSaved }) => {
           </div>
           {!readOnly && (
             <p className="mt-2 text-[11px] leading-snug text-[#8E8E93]" data-testid="status-order-hint">
-              Orden obligatorio: Fabricado → Enviado → Instalado → Recepcionado. Observaciones es libre.
+              Orden obligatorio: Fabricado → Enviado → Instalado → Liberado. Observaciones es libre.
             </p>
           )}
           {status !== null && !readOnly && (

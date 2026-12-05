@@ -42,7 +42,7 @@ STATUS_LABELS = {
     "enviado": "Enviado",
     "instalado": "Instalado",
     "entregado": "Entregado",  # kept for historical events in old reports
-    "entregable": "Recepcionado",
+    "entregable": "Liberado",
     "observaciones": "Observaciones",
     "all": "Todas",
 }
