@@ -167,7 +167,8 @@ function matFor(status, highlighted, multi, typeMatched, planColor) {
     const pkey = 'plan' + planColor + (highlighted ? '_hl' : '');
     if (!matCache[pkey]) {
       const m = new THREE.MeshLambertMaterial({ color: new THREE.Color(planColor), side: THREE.DoubleSide });
-      if (highlighted) m.emissive = new THREE.Color(planColor).multiplyScalar(0.45);
+      if (planColor === '#FFFFFF') m.emissive = new THREE.Color(0xffffff).multiplyScalar(highlighted ? 0.85 : 0.35);
+      else if (highlighted) m.emissive = new THREE.Color(planColor).multiplyScalar(0.45);
       matCache[pkey] = m;
     }
     return matCache[pkey];
@@ -216,6 +217,7 @@ let loaded = false;
 // Capa "Plan de instalacion": color por frente y semana, leida de moldes.grcontreras.es
 let planItems = {};
 let planVisible = false;
+let planWeekNames = null;
 const PLAN_BASE = '#C9CFDA';
 
 function isVisibleFor(name) {
@@ -225,6 +227,8 @@ function isVisibleFor(name) {
 
 function planColorFor(name) {
   if (!planVisible) return null;
+  // Semana elegida en la leyenda: esos paneles en blanco, el resto atenuado.
+  if (planWeekNames) return planWeekNames.has(name) ? '#FFFFFF' : PLAN_BASE;
   const it = planItems[name];
   return it && it.color ? it.color : PLAN_BASE;
 }
@@ -406,6 +410,10 @@ window.viewerAPI = {
   },
   setPlanVisible(on) {
     planVisible = !!on;
+    if (loaded) applyAll();
+  },
+  setPlanWeek(names) {
+    planWeekNames = Array.isArray(names) && names.length ? new Set(names) : null;
     if (loaded) applyAll();
   },
   isolate(mode) {

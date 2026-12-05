@@ -43,6 +43,7 @@ export default function ViewerPage() {
   const [planData, setPlanData] = useState(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState("");
+  const [planWeek, setPlanWeek] = useState(null);
   const loadedRef = useRef(false);
   const pendingFocusRef = useRef(null);
   const planDataRef = useRef(null);
@@ -240,10 +241,27 @@ export default function ViewerPage() {
   };
 
   // Capa "Plan de instalación": trae los frentes/semanas de moldes.grcontreras.es y los pinta sobre el modelo.
+  // Semana elegida en la leyenda: pinta en blanco los paneles a instalar esa semana.
+  const togglePlanWeek = useCallback(
+    (frontId, week) => {
+      const key = frontId + "|" + week;
+      const next = planWeek === key ? null : key;
+      const items = (planDataRef.current && planDataRef.current.items) || {};
+      const names = next
+        ? Object.keys(items).filter((n) => items[n].front_id === frontId && items[n].week === week)
+        : [];
+      setPlanWeek(next);
+      sendCmd("setPlanWeek", [names]);
+    },
+    [planWeek, sendCmd]
+  );
+
   const togglePlan = useCallback(async () => {
     if (planOn) {
       planOnRef.current = false;
       setPlanOn(false);
+      setPlanWeek(null);
+      sendCmd("setPlanWeek", [[]]);
       sendCmd("setPlanVisible", [false]);
       return;
     }
@@ -257,6 +275,8 @@ export default function ViewerPage() {
         setPlanData(data);
       }
       sendCmd("setInstallationPlan", [data]);
+      sendCmd("setPlanWeek", [[]]);
+      setPlanWeek(null);
       sendCmd("setPlanVisible", [true]);
       planOnRef.current = true;
       setPlanOn(true);
@@ -270,6 +290,8 @@ export default function ViewerPage() {
   const hidePlan = useCallback(() => {
     planOnRef.current = false;
     setPlanOn(false);
+    setPlanWeek(null);
+    sendCmd("setPlanWeek", [[]]);
     sendCmd("setPlanVisible", [false]);
   }, [sendCmd]);
 
@@ -433,7 +455,13 @@ export default function ViewerPage() {
       {!loading && !error && <ViewerUpdatedAt />}
 
       {!loading && !error && planOn && planData && (
-        <InstallationPlanLegend fronts={planData.fronts} total={planData.count || 0} onClose={hidePlan} />
+        <InstallationPlanLegend
+          fronts={planData.fronts}
+          total={planData.count || 0}
+          selectedWeek={planWeek}
+          onSelectWeek={togglePlanWeek}
+          onClose={hidePlan}
+        />
       )}
 
       {!!planError && (
