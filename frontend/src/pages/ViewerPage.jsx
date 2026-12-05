@@ -12,6 +12,7 @@ import { useRole } from "../context/RoleContext";
 import { LOGOS, NO_STATUS_COLOR, STATUSES, displayName } from "../lib/theme";
 import { useViewerStartup } from "@/hooks/useViewerStartup";
 import ViewerTypeSearch from "../components/ViewerTypeSearch";
+import { ViewerUpdatedAt } from "../components/ViewerUpdatedAt";
 
 const ISO_FILTERS = [
   { key: "all", label: "Todas" },
@@ -358,6 +359,8 @@ export default function ViewerPage() {
           </div>
         </div>
       </div>
+
+      {!loading && !error && <ViewerUpdatedAt />}
 
       {!loading && !error && focusedName && (
         <div className="absolute bottom-6 left-4 right-4 flex justify-center">
