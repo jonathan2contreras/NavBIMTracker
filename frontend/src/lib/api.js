@@ -60,6 +60,7 @@ export const api = {
     return { items, area_total: Math.round(areaTotal * 100) / 100 };
   },
   getTags: () => req("/tags"),
+  getLastUpdate: () => req("/last-update"),
   saveTag: (body) => req("/tags", { method: "PUT", body: JSON.stringify(body) }),
   bulkTag: (body) => req("/tags/bulk", { method: "POST", body: JSON.stringify(body) }),
   getStats: () => req("/stats"),
