@@ -843,6 +843,29 @@ async def get_last_update():
 MOLDES_PLAN_URL = os.environ.get("MOLDES_PLAN_URL", "https://moldes.grcontreras.es/api/phases")
 MOLDES_PLAN_TTL = 300  # segundos de cache: la capa se refresca sola cada 5 min
 _plan_cache = {"at": 0.0, "data": None}
+_MESES_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def _shade_hex(hex_color: str, amount: float) -> str:
+    """Aclara un color igual que el plan de moldes: c + (255 - c) * amount."""
+    value = int(hex_color.lstrip("#")[:6], 16)
+    out = []
+    for shift in (16, 8, 0):
+        c = (value >> shift) & 255
+        out.append(round(c + (255 - c) * amount))
+    return "#" + "".join(f"{c:02x}" for c in out)
+
+
+def _week_labels(week: str):
+    """(rango '8 feb - 13 feb 2027', corto '8 feb') de una semana de instalacion."""
+    try:
+        start = datetime.fromisoformat(str(week)[:10])
+    except ValueError:
+        return str(week), str(week)
+    end = start + timedelta(days=5)
+    short = f"{start.day} {_MESES_ES[start.month - 1]}"
+    span = f"{short} - {end.day} {_MESES_ES[end.month - 1]} {end.year}"
+    return span, short
 
 
 @api_router.get("/installation-plan")
@@ -870,18 +893,42 @@ async def get_installation_plan():
         if f.get("id")
     ]
     by_id = {f["id"]: f for f in fronts}
-    items = {}
+    grouped = {}
     for it in raw_plan.get("items") or []:
         name = it.get("object_name")
         front = by_id.get(it.get("front_id"))
         if not name or not front:
             continue
-        items[name] = {
-            "front_id": front["id"],
-            "front": front["name"],
-            "color": front["color"],
-            "week": it.get("week"),
-        }
+        grouped.setdefault(front["id"], []).append((name, it.get("week") or ""))
+
+    # Igual que moldes: color del frente aclarado segun la semana y titulo "Frente · Sem. rango".
+    items = {}
+    for front in fronts:
+        rows = grouped.get(front["id"]) or []
+        front["weeks"] = []
+        front["count"] = len(rows)
+        for index, week in enumerate(sorted({w for _, w in rows if w})):
+            color = _shade_hex(front["color"], min(0.22 * index, 0.66))
+            span, short = _week_labels(week)
+            week_rows = [n for n, w in rows if w == week]
+            front["weeks"].append({
+                "week": week,
+                "index": index,
+                "color": color,
+                "short": short,
+                "label": span,
+                "count": len(week_rows),
+            })
+            for name in week_rows:
+                items[name] = {
+                    "front_id": front["id"],
+                    "front": front["name"],
+                    "week": week,
+                    "week_index": index,
+                    "color": color,
+                    "label": f"{front['name']} · Sem. {span}",
+                }
+
     payload = {
         "fronts": fronts,
         "items": items,

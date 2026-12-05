@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertCircle, Hand, Layers, ListChecks, Loader2, Tag, X } from "lucide-react";
 
@@ -233,13 +233,11 @@ export default function ViewerPage() {
     sendCmd("clearSelection");
   };
 
-  const planCounts = useMemo(() => {
-    const out = {};
-    for (const it of Object.values((planData && planData.items) || {})) {
-      out[it.front_id] = (out[it.front_id] || 0) + 1;
-    }
-    return out;
-  }, [planData]);
+  // Titulo del plan para una pieza: "Frente 2B · Sem. 8 feb - 13 feb 2027".
+  const planLabel = (name) => {
+    const it = planData && planData.items ? planData.items[name] : null;
+    return it && it.label ? it.label : "";
+  };
 
   // Capa "Plan de instalación": trae los frentes/semanas de moldes.grcontreras.es y los pinta sobre el modelo.
   const togglePlan = useCallback(async () => {
@@ -310,6 +308,11 @@ export default function ViewerPage() {
         >
           <span className="h-2 w-2 rounded-full bg-[#007AFF]" />
           <span className="whitespace-nowrap text-[12px] font-bold text-white">{displayName(hover.name)}</span>
+          {planOn && planLabel(hover.name) && (
+            <span className="block whitespace-nowrap text-[10px] font-semibold text-white/80" data-testid="hover-plan-label">
+              {planLabel(hover.name)}
+            </span>
+          )}
         </div>
       )}
 
@@ -430,12 +433,7 @@ export default function ViewerPage() {
       {!loading && !error && <ViewerUpdatedAt />}
 
       {!loading && !error && planOn && planData && (
-        <InstallationPlanLegend
-          fronts={planData.fronts}
-          counts={planCounts}
-          total={planData.count || 0}
-          onClose={hidePlan}
-        />
+        <InstallationPlanLegend fronts={planData.fronts} total={planData.count || 0} onClose={hidePlan} />
       )}
 
       {!!planError && (
@@ -450,6 +448,11 @@ export default function ViewerPage() {
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-bold tracking-wide text-[#8E8E93]">PIEZA ENFOCADA</p>
               <p className="truncate text-[13px] font-bold text-[#111111]">{displayName(focusedName)}</p>
+              {planOn && planLabel(focusedName) && (
+                <p className="truncate text-[11px] font-semibold text-[#8E8E93]" data-testid="focused-plan-label">
+                  {planLabel(focusedName)}
+                </p>
+              )}
             </div>
             <button
               data-testid="focused-tag-button"

@@ -1,33 +1,49 @@
 import React from "react";
 import { X } from "lucide-react";
 
-// Leyenda de la capa "Plan de instalación": frente, color y nº de piezas.
-export function InstallationPlanLegend({ fronts, counts, total, onClose }) {
+// Leyenda de la capa "Plan de instalación", con la misma estructura que moldes:
+// frente (punto de color + nombre + nº piezas) y sus semanas con su tono.
+export function InstallationPlanLegend({ fronts, total, onClose }) {
   return (
     <div
-      className="absolute left-2 top-[108px] z-20 w-[212px] rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur sm:left-4 sm:top-[128px]"
+      className="absolute left-2 top-[108px] z-20 flex max-h-[68%] w-max min-w-[7rem] max-w-[9.5rem] flex-col gap-1.5 overflow-y-auto rounded-2xl bg-white/85 p-1.5 shadow-lg backdrop-blur-xl sm:left-4 sm:top-[128px]"
       data-testid="installation-plan-legend"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold tracking-wide text-[#8E8E93]">PLAN DE INSTALACIÓN</p>
-          <p className="mt-0.5 text-[11px] font-semibold text-[#636366]" data-testid="installation-plan-total">
-            {total} piezas planificadas
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-1 px-1.5">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-[#8E8E93]">Plan de instalación</p>
         <button onClick={onClose} data-testid="installation-plan-close" title="Ocultar capa">
-          <X size={15} className="text-[#8E8E93]" />
+          <X size={13} className="text-[#8E8E93]" />
         </button>
       </div>
-      <ul className="mt-2 space-y-1">
-        {(fronts || []).map((f) => (
-          <li key={f.id} className="flex items-center gap-2 text-[11px] font-semibold text-[#3A3A3C]">
+      <p className="px-1.5 text-[11px] font-semibold text-[#636366]" data-testid="installation-plan-total">
+        {total} piezas
+      </p>
+      {!(fronts || []).length && (
+        <p className="px-2 py-1 text-[11px] font-semibold text-[#636366]">Sin frentes</p>
+      )}
+      {(fronts || []).map((f) => (
+        <div key={f.id} className="flex flex-col gap-0.5" data-testid={"plan-front-" + f.id}>
+          <div className="flex items-center gap-1.5 px-1.5 text-[11px] font-bold text-[#1C1C1E]">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.color }} />
-            <span className="min-w-0 flex-1 truncate">{f.name}</span>
-            <span className="text-[#8E8E93]">{(counts && counts[f.id]) || 0}</span>
-          </li>
-        ))}
-      </ul>
+            <span className="min-w-0 truncate" title={f.name}>
+              {f.name}
+            </span>
+            <span className="ml-auto shrink-0 pl-1 font-semibold tabular-nums text-[#636366]">{f.count || 0}</span>
+          </div>
+          {(f.weeks || []).map((w) => (
+            <div
+              key={w.week}
+              title={"Semana del " + w.label + " · " + w.count + " paneles"}
+              className="flex h-6 w-full items-center gap-1.5 rounded-full bg-white/70 px-1.5 text-[11px] font-semibold text-[#3A3A3C]"
+              data-testid={"plan-week-" + f.id + "-" + w.week}
+            >
+              <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: w.color }} />
+              <span className="whitespace-nowrap">{w.short}</span>
+              <span className="ml-auto shrink-0 pl-1 tabular-nums opacity-80">{w.count}</span>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
