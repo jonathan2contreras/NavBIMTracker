@@ -119,7 +119,7 @@ export default function ViewerPage() {
         loadTags();
         // El visor puede recargarse: si la capa estaba activa, se vuelve a aplicar.
         if (planOnRef.current && planDataRef.current) {
-          sendCmd("setInstallationPlan", [planDataRef.current.items || {}]);
+          sendCmd("setInstallationPlan", [planDataRef.current]);
           sendCmd("setPlanVisible", [true]);
         }
         if (pendingFocusRef.current) {
@@ -256,7 +256,7 @@ export default function ViewerPage() {
         planDataRef.current = data;
         setPlanData(data);
       }
-      sendCmd("setInstallationPlan", [data.items || {}]);
+      sendCmd("setInstallationPlan", [data]);
       sendCmd("setPlanVisible", [true]);
       planOnRef.current = true;
       setPlanOn(true);
