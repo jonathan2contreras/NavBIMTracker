@@ -15,7 +15,7 @@ const formatStamp = (iso) => {
   });
 };
 
-// Título sobre la maqueta con la fecha y hora del último cambio registrado.
+// Fecha y hora del último cambio registrado en la maqueta.
 export function ViewerUpdatedAt() {
   const [stamp, setStamp] = useState(null);
   const [ready, setReady] = useState(false);
@@ -47,7 +47,6 @@ export function ViewerUpdatedAt() {
       className="pointer-events-none absolute left-2 top-[64px] z-20 rounded-xl bg-white/70 px-3 py-2 backdrop-blur-xl sm:left-4 sm:top-[80px]"
       data-testid="viewer-last-update"
     >
-      <p className="text-[10px] font-bold tracking-wide text-[#8E8E93]">MAQUETA 3D</p>
       <p className="text-[12px] font-bold text-[#111111]" data-testid="viewer-last-update-value">
         {stamp ? `Última actualización: ${stamp}` : "Sin actualizaciones registradas"}
       </p>
