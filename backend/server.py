@@ -831,6 +831,14 @@ async def get_tags():
     }
 
 
+@api_router.get("/last-update")
+async def get_last_update():
+    """Fecha y hora del último cambio registrado en el modelo (etiquetas de piezas)."""
+    doc = await db.tags.find_one({"updated_at": {"$nin": [None, ""]}}, sort=[("updated_at", -1)])
+    updated_at = doc.get("updated_at") if doc else None
+    return {"updated_at": updated_at}
+
+
 async def _apply_tag(object_name: str, status, obs: str, photo, team_id, team_name, operarios=None):
     """Aplica estado/observacion a una pieza. Devuelve el tag guardado o None si se borro."""
     existing = await db.tags.find_one({"object_name": object_name})
