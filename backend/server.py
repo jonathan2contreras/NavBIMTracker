@@ -1704,6 +1704,9 @@ async def export_report(
 def _install_records(stats: dict, team: str) -> list:
     rows = []
     for tm in stats["teams"]:
+        # Los equipos de fabricación no entran en el registro de instalaciones.
+        if (tm.get("tipo") or "instalacion") != "instalacion":
+            continue
         if team not in ("all", tm["id"]):
             continue
         rows += [{**p, "equipo": tm["nombre"]} for p in tm["paneles"]]
