@@ -40,17 +40,20 @@ export default function TeamsSummary() {
   }, []);
 
   const field = tipo === "instalados" ? "paneles" : "paneles_fabricados";
+  // Cada pestaña mira solo su tipo de equipo: los de fabricación no cuentan como instalación y viceversa.
+  const teamTipo = tipo === "instalados" ? "instalacion" : "fabricacion";
 
   const operarios = useMemo(() => {
     if (!stats) return [];
     const names = new Set();
     for (const t of stats.teams || []) {
+      if ((t.tipo || "instalacion") !== teamTipo) continue;
       for (const panel of t[field] || []) {
         for (const op of panel.operarios || []) names.add(op);
       }
     }
     return Array.from(names).sort((a, b) => a.localeCompare(b));
-  }, [stats, field]);
+  }, [stats, field, teamTipo]);
 
   // Paneles instalados por cada operario (en todos los equipos).
   const installedByOperator = useMemo(() => {
@@ -68,7 +71,7 @@ export default function TeamsSummary() {
 
   const groups = useMemo(() => {
     if (!stats) return [];
-    const rows = [...(stats.teams || [])];
+    const rows = (stats.teams || []).filter((t) => (t.tipo || "instalacion") === teamTipo);
     if (stats.sin_equipo) {
       rows.push({
         id: "sin-equipo",
@@ -88,7 +91,7 @@ export default function TeamsSummary() {
         ),
       }))
       .filter((t) => t.paneles.length > 0);
-  }, [stats, field, operario]);
+  }, [stats, field, operario, teamTipo]);
 
   const total = groups.reduce((n, g) => n + g.paneles.length, 0);
 
@@ -105,7 +108,10 @@ export default function TeamsSummary() {
       <div className="mb-2 flex gap-2">
         {TABS.map(({ key, label, icon: Icon, field: f }) => {
           const active = tipo === key;
-          const count = (stats ? stats.teams || [] : []).reduce((n, t) => n + (t[f] || []).length, 0);
+          const tabTipo = key === "instalados" ? "instalacion" : "fabricacion";
+          const count = (stats ? stats.teams || [] : [])
+            .filter((t) => (t.tipo || "instalacion") === tabTipo)
+            .reduce((n, t) => n + (t[f] || []).length, 0);
           return (
             <button
               key={key}
@@ -152,6 +158,7 @@ export default function TeamsSummary() {
         >
           No hay paneles {tipo === "instalados" ? "instalados" : "fabricados"}
           {operario === "all" ? " todavía." : " para este operario."}
+          {tipo === "fabricados" ? " Solo se cuentan equipos de fabricación." : " Solo se cuentan equipos de instalación."}
         </p>
       ) : (
         <div className="flex flex-col gap-2.5">
