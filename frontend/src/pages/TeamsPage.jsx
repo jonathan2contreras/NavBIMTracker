@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, FileText, Grid3X3, Loader2, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { FileText, Grid3X3, Loader2, Plus, Users, X } from "lucide-react";
 
 import { api, BACKEND_URL } from "../lib/api";
 import { useRole } from "../context/RoleContext";
 import { TeamFilter } from "../components/TeamFilter";
 import TeamPanelsSheet from "../components/TeamPanelsSheet";
+import TeamRow from "../components/TeamRow";
 import TeamsSummary from "../components/TeamsSummary";
 import { FACADE_LABELS, displayName, formatDate } from "../lib/theme";
 
@@ -33,6 +34,8 @@ export default function TeamsPage() {
       setTeams(ts);
       const rows = [];
       for (const t of stats.teams) {
+        // Los equipos de fabricación no cuentan para el registro de instalaciones.
+        if ((t.tipo || "instalacion") !== "instalacion") continue;
         for (const p of t.paneles) rows.push({ ...p, equipo: t.nombre, team_id: t.id });
       }
       for (const p of stats.sin_equipo.paneles) rows.push({ ...p, equipo: null, team_id: null });
@@ -185,50 +188,39 @@ export default function TeamsPage() {
                 <p className="text-xs text-[#8E8E93]">Crea el primer equipo de instalación con sus integrantes.</p>
               </div>
             ) : (
-              <div className="flex flex-col gap-2.5" data-testid="teams-list">
-                {teams.map((t) => (
-                  <div
-                    key={t.id}
-                    data-testid={`team-row-${t.id}`}
-                    className="flex items-center gap-3 rounded-2xl border border-[#E5E5EA] bg-white p-4"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1C1C1E]">
-                      <Users size={18} className="text-white" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-bold text-[#111111]">
-                        {t.nombre}
-                        <span className="ml-1.5 rounded-full bg-[#F2F2F7] px-2 py-0.5 text-[10px] font-bold uppercase text-[#636366]">
-                          {(t.tipo || "instalacion") === "fabricacion" ? "Fabricación" : "Instalación"}
-                        </span>
+              <div className="flex flex-col gap-5" data-testid="teams-list">
+                {[
+                  { key: "instalacion", label: "Equipos de instalación" },
+                  { key: "fabricacion", label: "Equipos de fabricación" },
+                ].map((group) => {
+                  const groupTeams = teams.filter((t) => (t.tipo || "instalacion") === group.key);
+                  return (
+                    <div key={group.key} data-testid={"teams-group-" + group.key}>
+                      <p className="mb-2 text-[11px] font-bold tracking-widest text-[#636366]">
+                        {group.label.toUpperCase()} ({groupTeams.length})
                       </p>
-                      <p className="truncate text-xs text-[#8E8E93]">
-                        {t.integrantes?.length ? t.integrantes.join(", ") : "Sin integrantes"}
-                      </p>
+                      {groupTeams.length === 0 ? (
+                        <p className="rounded-xl bg-[#F2F2F7] px-4 py-4 text-center text-xs text-[#8E8E93]">
+                          {group.key === "fabricacion"
+                            ? "Sin equipos de fabricación."
+                            : "Sin equipos de instalación."}
+                        </p>
+                      ) : (
+                        <div className="flex flex-col gap-2.5">
+                          {groupTeams.map((t) => (
+                            <TeamRow
+                              key={t.id}
+                              team={t}
+                              onPanels={() => setPanelsTeam(t)}
+                              onEdit={() => openEdit(t)}
+                              onDelete={() => setConfirmDelete(t)}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <button
-                      data-testid={`team-panels-${t.id}`}
-                      onClick={() => setPanelsTeam(t)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F2F7] hover:opacity-70"
-                    >
-                      <Eye size={16} className="text-[#636366]" />
-                    </button>
-                    <button
-                      data-testid={`team-edit-${t.id}`}
-                      onClick={() => openEdit(t)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2F2F7] hover:opacity-70"
-                    >
-                      <Pencil size={16} className="text-[#636366]" />
-                    </button>
-                    <button
-                      data-testid={`team-delete-${t.id}`}
-                      onClick={() => setConfirmDelete(t)}
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FDECEC] hover:opacity-70"
-                    >
-                      <Trash2 size={16} className="text-[#FF3B30]" />
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
