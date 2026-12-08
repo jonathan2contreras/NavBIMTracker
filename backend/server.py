@@ -49,7 +49,15 @@ STATUS_LABELS = {
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
+# Pass credentials separately so characters such as @, :, / and % are not parsed as URI syntax.
+mongo_credentials = {}
+if os.environ.get('MONGO_USER'):
+    mongo_credentials = {
+        'username': os.environ['MONGO_USER'],
+        'password': os.environ['MONGO_PASSWORD'],
+        'authSource': os.environ.get('MONGO_AUTH_SOURCE', 'admin'),
+    }
+client = AsyncIOMotorClient(mongo_url, **mongo_credentials)
 db = client[os.environ['DB_NAME']]
 
 app = FastAPI()

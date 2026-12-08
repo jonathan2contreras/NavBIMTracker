@@ -22,7 +22,9 @@ services:
     build: ../backend
     restart: unless-stopped
     environment:
-      - MONGO_URL=mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
+      - MONGO_URL=mongodb://mongo:27017/?authSource=admin
+      - MONGO_USER=${MONGO_USER:?define MONGO_USER en deploy/.env}
+      - MONGO_PASSWORD=${MONGO_PASSWORD:?define MONGO_PASSWORD en deploy/.env}
       - DB_NAME=${DB_NAME:-navtracker}
       - EMERGENT_LLM_KEY=${EMERGENT_LLM_KEY:-}
       - JWT_SECRET=${JWT_SECRET:?define JWT_SECRET en deploy/.env}
