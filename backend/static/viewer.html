@@ -501,9 +501,25 @@ function sanitizeName(name) {
   return name.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
 }
 
+// El visor trabaja solo con los paneles de fachada (533). El resto del modelo no se dibuja ni se selecciona.
+let facadeSet = null;
+const facadeSetPromise = fetch('/api/facade-panels')
+  .then((r) => (r.ok ? r.json() : null))
+  .then((d) => {
+    if (d && Array.isArray(d.names) && d.names.length) facadeSet = new Set(d.names);
+    return facadeSet;
+  })
+  .catch(() => null);
+
+function isFacadePanel(name) {
+  if (facadeSet) return facadeSet.has(name);
+  return /^[CL]\d/.test(String(name || '').trim().split(' ')[0]);
+}
+
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder); // modelo comprimido con meshopt
-const onModelLoaded = (gltf) => {
+const onModelLoaded = async (gltf) => {
+    await facadeSetPromise;
     const root = gltf.scene;
     const origBySan = {};
     const jsonNodes = (gltf.parser && gltf.parser.json && gltf.parser.json.nodes) || [];
@@ -511,12 +527,16 @@ const onModelLoaded = (gltf) => {
       if (nd && nd.name && nd.mesh !== undefined) origBySan[sanitizeName(nd.name)] = nd.name;
     }
     let i = 0;
+    const allMeshes = [];
     root.traverse((child) => {
       if (child.isMesh) {
-        if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
         if (!child.name) child.name = 'objeto_' + (i++);
         const orig = origBySan[child.name] || child.name;
         child.userData.orig = orig;
+        allMeshes.push(child);
+        // Solo los paneles de fachada entran en la escena: el resto queda oculto y no es seleccionable.
+        if (!isFacadePanel(orig)) { child.visible = false; return; }
+        if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
         child.material = matFor(null, false);
         child.castShadow = true;
         child.receiveShadow = true;
@@ -526,7 +546,10 @@ const onModelLoaded = (gltf) => {
       }
     });
     scene.add(root);
-    const box = new THREE.Box3().setFromObject(root);
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    for (const mesh of meshList) box.expandByObject(mesh);
+    if (box.isEmpty()) box.setFromObject(root);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z);
@@ -581,7 +604,7 @@ const onModelLoaded = (gltf) => {
       const v = new THREE.Vector3();
       const bb = new THREE.Box3();
       const sz = new THREE.Vector3();
-      for (const mesh of meshList) {
+      for (const mesh of allMeshes) {
         if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
         v.copy(mesh.geometry.boundingSphere.center).applyMatrix4(mesh.matrixWorld);
         const dx = v.x - center.x, dz = v.z - center.z;
