@@ -551,6 +551,12 @@ async def verify_admin(payload: AdminVerifyRequest):
     return {"ok": True, "message": "Acceso de administrador concedido.", "token": token}
 
 
+@api_router.get("/facade-panels")
+async def facade_panels():
+    """Nombres de los paneles de fachada (los unicos que se cargan y se pueden seleccionar en el visor 3D)."""
+    return {"count": len(FACADE_NAMES), "names": sorted(FACADE_NAMES)}
+
+
 @api_router.get("/facades/count")
 async def facades_count():
     return {"count": len(FACADES)}
