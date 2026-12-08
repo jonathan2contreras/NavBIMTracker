@@ -501,7 +501,7 @@ function sanitizeName(name) {
   return name.replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
 }
 
-// El visor trabaja solo con los paneles de fachada (533). El resto del modelo no se dibuja ni se selecciona.
+// El modelo completo se ve, pero solo los paneles de fachada (533) se pueden seleccionar.
 let facadeSet = null;
 const facadeSetPromise = fetch('/api/facade-panels')
   .then((r) => (r.ok ? r.json() : null))
@@ -530,26 +530,24 @@ const onModelLoaded = async (gltf) => {
     const allMeshes = [];
     root.traverse((child) => {
       if (child.isMesh) {
+        if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
         if (!child.name) child.name = 'objeto_' + (i++);
         const orig = origBySan[child.name] || child.name;
         child.userData.orig = orig;
-        allMeshes.push(child);
-        // Solo los paneles de fachada entran en la escena: el resto queda oculto y no es seleccionable.
-        if (!isFacadePanel(orig)) { child.visible = false; return; }
-        if (!child.geometry.attributes.normal) child.geometry.computeVertexNormals();
         child.material = matFor(null, false);
         child.castShadow = true;
         child.receiveShadow = true;
         outlineQueue.push(child);
-        meshesByName[orig] = child;
-        meshList.push(child);
+        allMeshes.push(child);
+        // Todo el modelo se dibuja; solo los paneles de fachada entran en la lista seleccionable.
+        if (isFacadePanel(orig)) {
+          meshesByName[orig] = child;
+          meshList.push(child);
+        }
       }
     });
     scene.add(root);
-    root.updateMatrixWorld(true);
-    const box = new THREE.Box3();
-    for (const mesh of meshList) box.expandByObject(mesh);
-    if (box.isEmpty()) box.setFromObject(root);
+    const box = new THREE.Box3().setFromObject(root);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const maxDim = Math.max(size.x, size.y, size.z);
