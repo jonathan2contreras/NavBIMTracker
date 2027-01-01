@@ -853,6 +853,71 @@ async def get_tags():
     }
 
 
+async def _fabricados_en_fecha(day: str, offset: int) -> list:
+    # getTimezoneOffset() devuelve UTC menos hora local, en minutos.
+    try:
+        local_start = datetime.strptime(day, "%Y-%m-%d")
+        start = local_start.replace(tzinfo=timezone.utc) + timedelta(minutes=offset)
+        end = start + timedelta(days=1)
+    except (ValueError, OverflowError):
+        raise HTTPException(status_code=422, detail="Fecha de fabricación no válida")
+
+    items = []
+    query = {"object_name": {"$in": list(FACADE_NAMES)}, "history.status": "fabricado"}
+    projection = {"_id": 0, "object_name": 1, "history.status": 1, "history.date": 1}
+    async for tag in db.tags.find(query, projection):
+        for event in tag.get("history") or []:
+            if not isinstance(event, dict) or event.get("status") != "fabricado":
+                continue
+            raw = event.get("date")
+            if not isinstance(raw, str):
+                continue
+            try:
+                stamp = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            if start <= stamp < end:
+                name = tag["object_name"]
+                mark = name.split()[0]
+                items.append({"object_name": name, "mark": mark, "area_m2": area_for(mark)})
+                break
+    return sorted(items, key=lambda item: item["object_name"])
+
+
+@api_router.get("/tags/fabricados")
+async def get_fabricados(date: str = Query(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+                         offset: int = Query(0, ge=-840, le=840)):
+    return {"items": await _fabricados_en_fecha(date, offset)}
+
+
+@api_router.get("/tags/fabricados/pdf")
+async def get_fabricados_pdf(date: str = Query(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+                             offset: int = Query(0, ge=-840, le=840)):
+    from io import BytesIO
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+
+    items = await _fabricados_en_fecha(date, offset)
+    total = sum(item["area_m2"] for item in items if item["area_m2"] is not None)
+    rows = [[f"Paneles fabricados el {date} ({len(items)})", "Área (m²)"]]
+    rows.extend([item["object_name"], f'{item["area_m2"]:.2f}' if item["area_m2"] is not None else "Sin área"]
+                for item in items)
+    rows.append(["Total de fabricados (m²)", f"{total:.2f}"])
+    table = Table(rows, colWidths=[350, 105], repeatRows=1)
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E5E5EA")),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+        ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+    ]))
+    output = BytesIO()
+    SimpleDocTemplate(output, title=f"Fabricados {date}").build([table])
+    return Response(output.getvalue(), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="fabricados-{date}.pdf"'})
+
+
 @api_router.get("/last-update")
 async def get_last_update():
     """Fecha y hora del último cambio registrado en el modelo (etiquetas de piezas)."""
