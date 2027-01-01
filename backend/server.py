@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Query, UploadFile, File
+from fastapi import FastAPI, APIRouter, BackgroundTasks, HTTPException, Query, UploadFile, File
 from fastapi.responses import FileResponse, Response, JSONResponse, StreamingResponse
 from fastapi import Request
 from dotenv import load_dotenv
@@ -836,11 +836,19 @@ async def get_object_mesh(name: str):
     return extract_mesh(name)
 
 
+def _current_status_date(tag):
+    if not tag.status:
+        return None
+    return next((event.get("date") for event in reversed(tag.history or [])
+                 if event.get("status") == tag.status), None)
+
+
 @api_router.get("/tags")
 async def get_tags():
     tags = await fetch_tags_map()
     return {
-        name: {"status": t.status, "observation": t.observation}
+        name: {"status": t.status, "observation": t.observation,
+               "status_date": _current_status_date(t)}
         for name, t in tags.items()
     }
 
@@ -1036,8 +1044,22 @@ async def _apply_tag(object_name: str, status, obs: str, photo, team_id, team_na
     }
 
 
+def _notify_panel_states_updated():
+    url = os.environ.get("PANEL_STATE_WEBHOOK_URL", "").strip()
+    if not url:
+        return
+    try:
+        response = requests.post(url, json={"event": "panel.estado_actualizado"},
+                                 timeout=(3, 5), allow_redirects=False)
+        if not response.ok or response.is_redirect:
+            logging.warning("Aviso de sincronización de paneles rechazado (%s)", response.status_code)
+    except requests.RequestException:
+        # La URL es una credencial; no registrar el error HTTP ni el destino.
+        logging.warning("No se pudo enviar el aviso de sincronización de paneles")
+
+
 @api_router.put("/tags")
-async def upsert_tag(payload: TagUpsert):
+async def upsert_tag(payload: TagUpsert, background_tasks: BackgroundTasks):
     if payload.object_name not in NAME_SET:
         raise HTTPException(status_code=404, detail="Objeto no encontrado")
     if payload.status is not None and payload.status not in VALID_STATUSES:
@@ -1051,13 +1073,15 @@ async def upsert_tag(payload: TagUpsert):
         payload.team_name,
         payload.operarios,
     )
+    if payload.object_name in FACADE_NAMES:
+        background_tasks.add_task(_notify_panel_states_updated)
     if tag is None:
         return {"object_name": payload.object_name, "status": None, "observation": "", "observations": []}
     return tag
 
 
 @api_router.post("/tags/bulk")
-async def bulk_upsert_tags(payload: TagBulkUpsert):
+async def bulk_upsert_tags(payload: TagBulkUpsert, background_tasks: BackgroundTasks):
     """Etiqueta en lote las piezas seleccionadas en el visor (solo administradores)."""
     if payload.status not in VALID_STATUSES:
         raise HTTPException(status_code=422, detail="Estado inválido")
@@ -1078,6 +1102,8 @@ async def bulk_upsert_tags(payload: TagBulkUpsert):
             updated.append(name)
         except HTTPException as exc:
             blocked.append({"name": name, "detail": exc.detail})
+    if any(name in FACADE_NAMES for name in updated):
+        background_tasks.add_task(_notify_panel_states_updated)
     return {"updated": len(updated), "names": updated, "blocked": blocked}
 
 

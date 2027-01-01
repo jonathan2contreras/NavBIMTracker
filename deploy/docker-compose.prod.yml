@@ -29,6 +29,7 @@ services:
       - EMERGENT_LLM_KEY=${EMERGENT_LLM_KEY:-}
       - JWT_SECRET=${JWT_SECRET:?define JWT_SECRET en deploy/.env}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?define ADMIN_PASSWORD en deploy/.env}
+      - PANEL_STATE_WEBHOOK_URL=${PANEL_STATE_WEBHOOK_URL:-}
       - UPLOAD_DIR=/data/uploads
     volumes:
       - uploads:/data/uploads
