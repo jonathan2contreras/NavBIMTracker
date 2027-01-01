@@ -1304,6 +1304,45 @@ async def team_panels(team_id: str):
     }
 
 
+def _fabrication_installation_progress(tags, today):
+    # Cuenta una sola vez cada hito real por panel, aunque después cambie de estado.
+    by_day = {}
+    for name, tag in tags.items():
+        if name not in FACADE_NAMES:
+            continue
+        first = {}
+        for event in tag.history or []:
+            status = event.get("status")
+            if status not in ("fabricado", "instalado"):
+                continue
+            try:
+                day = datetime.strptime((event.get("date") or "")[:10], "%Y-%m-%d").date()
+            except (TypeError, ValueError):
+                continue
+            if day <= today and (status not in first or day < first[status]):
+                first[status] = day
+        for status, day in first.items():
+            counts = by_day.setdefault(day, dict(fabricado=0, instalado=0))
+            counts[status] += 1
+    if not by_day:
+        return None
+
+    first_day = min(by_day)
+    recent_start = today - timedelta(days=6)
+    totals = dict(fabricado=0, instalado=0)
+    recent = dict(fabricado=0, instalado=0)
+    curve = [{"fecha": (first_day - timedelta(days=1)).isoformat(), **totals}]
+    for day, counts in sorted(by_day.items()):
+        for status, count in counts.items():
+            totals[status] += count
+            if day >= recent_start:
+                recent[status] += count
+        curve.append({"fecha": day.isoformat(), **totals})
+    if curve[-1]["fecha"] != today.isoformat():
+        curve.append({"fecha": today.isoformat(), **totals})
+    return {"curva": curve, "ultimos_7_dias": recent}
+
+
 @api_router.get("/stats")
 async def get_stats():
     tags = await fetch_tags_map()
@@ -1353,6 +1392,7 @@ async def get_stats():
         "con_observaciones": con_obs,
         "por_fachada": por_fachada,
         "semana": semana,
+        "fabricacion_instalacion": _fabrication_installation_progress(tags, today),
     }
 
 
