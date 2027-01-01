@@ -1384,7 +1384,7 @@ async def get_stats():
         if t.observation:
             con_obs += 1
     total = await get_total_facade_effective()
-    por_fachada = {d: {"total": 0, "etiquetados": 0} for d in ["norte", "sur", "este", "oeste"]}
+    por_fachada = {d: {"total": 0, "etiquetados": 0, "instalados": 0} for d in ["norte", "sur", "este", "oeste"]}
     for name in FACADE_NAMES:
         d = FACADES.get(name)
         if d not in por_fachada:
@@ -1393,6 +1393,8 @@ async def get_stats():
         t = tags.get(name)
         if t and t.status in counts:
             por_fachada[d]["etiquetados"] += 1
+        if t and t.status == "instalado":
+            por_fachada[d]["instalados"] += 1
     # weekly installed comparison (Mon-Sun, facade panels, from history events)
     today = datetime.now(timezone.utc).date()
     monday = today - timedelta(days=today.weekday())

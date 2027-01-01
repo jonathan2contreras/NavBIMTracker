@@ -5,6 +5,7 @@ import { Compass, FileText, Loader2, Minus, TrendingDown, TrendingUp, Users } fr
 import { api } from "../lib/api";
 import { notifySync } from "../components/SyncToast";
 import FabricationInstallationChart from "../components/FabricationInstallationChart";
+import FacadeInstallationCard from "../components/FacadeInstallationCard";
 import { LOGOS, NO_STATUS_COLOR, STATUSES } from "../lib/theme";
 
 const FACADE_ORDER = [
@@ -123,6 +124,8 @@ export default function ProgressPage() {
                 </div>
               </div>
             </div>
+
+            <FacadeInstallationCard facades={FACADE_ORDER} stats={stats.por_fachada} formatPercent={pctLabelOf} />
 
             {!!stats.por_fachada && (
               <div className="rounded-xl bg-[#F2F2F7] p-4" data-testid="progress-facade-breakdown">
