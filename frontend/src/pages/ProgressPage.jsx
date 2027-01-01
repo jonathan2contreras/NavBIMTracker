@@ -54,6 +54,8 @@ export default function ProgressPage() {
   }, [fetchStats]);
 
   const pctRaw = stats && stats.total > 0 ? (stats.etiquetados / stats.total) * 100 : 0;
+  const installationTeams = (teamStats?.teams || []).filter((team) => team.tipo === "instalacion");
+  const teamInstalledTotal = installationTeams.reduce((total, team) => total + team.instalados, 0);
 
   return (
     <div className="h-full overflow-y-auto bg-white" data-testid="progress-screen">
@@ -253,43 +255,39 @@ export default function ProgressPage() {
               </div>
             )}
 
-            {teamStats && teamStats.teams.length > 0 && (
+            {teamStats && (
               <div className="rounded-xl bg-[#F2F2F7] p-4" data-testid="progress-team-report">
                 <div className="mb-3 flex items-center gap-1.5">
                   <Users size={15} className="text-[#636366]" />
                   <p className="text-[11px] font-bold tracking-widest text-[#636366]">INSTALACIÓN POR EQUIPOS</p>
                 </div>
                 <div className="flex flex-col gap-2.5">
-                  {teamStats.teams.map((t) => (
-                    <div key={t.id} className="rounded-lg bg-white p-3" data-testid={`team-report-${t.id}`}>
-                      <div className="flex items-center justify-between">
-                        <span className="truncate text-[14px] font-bold text-[#111111]">{t.nombre}</span>
-                        <span className="text-[13px] font-extrabold text-[#34C759]">
-                          {t.instalados.toLocaleString("es-ES")} paneles
-                        </span>
-                      </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E5E5EA]">
-                        <div
-                          className="h-full rounded-full bg-[#34C759]"
-                          style={{ width: `${Math.max(t.pct_instalados, t.instalados > 0 ? 2 : 0)}%` }}
-                        />
-                      </div>
-                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#8E8E93]">
-                        <span>{pctLabelOf(t.pct_total)} de la fachada total</span>
-                        <span>{pctLabelOf(t.pct_instalados)} de lo instalado</span>
-                      </div>
-                    </div>
-                  ))}
-                  {teamStats.sin_equipo.instalados > 0 && (
-                    <div className="rounded-lg bg-white p-3" data-testid="team-report-sin-equipo">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[14px] font-bold text-[#8E8E93]">Sin equipo</span>
-                        <span className="text-[13px] font-extrabold text-[#8E8E93]">
-                          {teamStats.sin_equipo.instalados.toLocaleString("es-ES")} paneles
-                        </span>
-                      </div>
-                    </div>
+                  {installationTeams.length === 0 && (
+                    <p className="rounded-lg bg-white p-3 text-sm text-[#636366]">No hay equipos de instalación.</p>
                   )}
+                  {installationTeams.map((t) => {
+                    const teamShare = teamInstalledTotal > 0 ? (t.instalados / teamInstalledTotal) * 100 : 0;
+                    return (
+                      <div key={t.id} className="rounded-lg bg-white p-3" data-testid={`team-report-${t.id}`}>
+                        <div className="flex items-center justify-between">
+                          <span className="truncate text-[14px] font-bold text-[#111111]">{t.nombre}</span>
+                          <span className="text-[13px] font-extrabold text-[#34C759]">
+                            {t.instalados.toLocaleString("es-ES")} paneles
+                          </span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E5E5EA]">
+                          <div
+                            className="h-full rounded-full bg-[#34C759]"
+                            style={{ width: `${Math.max(teamShare, t.instalados > 0 ? 2 : 0)}%` }}
+                          />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[11px] text-[#8E8E93]">
+                          <span>{pctLabelOf(t.pct_total)} de la fachada total</span>
+                          <span>{pctLabelOf(teamShare)} de lo instalado por los equipos</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
